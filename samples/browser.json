@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "app": "shop",
+  "platform": "browser",
+  "version": "a1b2c3d",
+  "type": "TypeError",
+  "message": "Cannot read properties of undefined (reading 'name')",
+  "stack": [
+    { "file": "https://shop.example/_app/immutable/chunks/x.js", "function": "Xe", "line": 1, "column": 120 },
+    { "file": "https://shop.example/_app/immutable/chunks/y.js", "line": 2, "column": 9 }
+  ],
+  "at": "2026-12-01T10:00:00.000Z",
+  "count": 3,
+  "path": "/cart"
+}

@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "app": "shop-ios",
+  "platform": "ios",
+  "version": "3.2 (41)",
+  "type": "EXC_BREAKPOINT",
+  "message": "SIGTRAP",
+  "stack": [
+    { "file": "Shop", "function": "4C4C44BE-5555-3144-A1B1-9D0C5B7A2C11+4295012345", "own": true },
+    { "file": "libswiftCore.dylib", "function": "0A1B2C3D-5555-3144-A1B1-9D0C5B7A2C11+88120", "own": false }
+  ],
+  "at": "2026-12-01T10:00:00.000Z",
+  "count": 1,
+  "system": "iOS 27.3, iPhone18,1"
+}

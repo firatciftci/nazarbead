@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "app": "shop-android",
+  "platform": "android",
+  "version": "3.2 (41)",
+  "type": "java.lang.IllegalStateException",
+  "message": "No item",
+  "stack": [
+    { "file": "SourceFile", "function": "a.b.c", "line": 12, "own": true },
+    { "file": "Looper.java", "function": "android.os.Looper.loop", "line": 317, "own": false }
+  ],
+  "causes": [{ "type": "java.io.IOException", "message": "closed", "stack": [] }],
+  "at": "2026-12-01T10:00:00.000Z",
+  "count": 1,
+  "system": "Android 16, Pixel 10"
+}
