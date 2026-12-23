@@ -3,11 +3,11 @@ import { cleanText } from "./clean.ts";
 import { LIMITS } from "./report.ts";
 
 const LOCATION = /^(.*?)(?::(\d+))?(?::(\d+))?$/u;
-const CHROMIUM = /^\s*at (?:(.+?) \()?((?:[a-z][a-z\d+.-]*:|\/|[a-z]:\\|<anonymous>|native|index ).*?)\)?$/iu;
-const GECKO = /^(.*?)@((?:[a-z][a-z\d+.-]*:|\/|\[native code\]).*)$/iu;
+const CHROMIUM = /^\s*at (?:(.+?) \()?((?:address at |[\w.-]+\.(?:js)?bundle:|[a-z][a-z\d+.-]*:|\/|[a-z]:\\|<anonymous>|native|index ).*?)\)?$/iu;
+const GECKO = /^(.*?)@((?:address at |[\w.-]+\.(?:js)?bundle:|[a-z][a-z\d+.-]*:|\/|\[native code\]).*)$/iu;
 
 function readFrame(name: string | undefined, location: string): Frame | null {
-  const target = /\((\S+:\d+:\d+)\)$/u.exec(location)?.[1] ?? location;
+  const target = /^address at (.+)$/u.exec(location)?.[1] ?? /\((\S+:\d+:\d+)\)$/u.exec(location)?.[1] ?? location;
   const [, file, first, second] = LOCATION.exec(target) ?? [];
   if (file === undefined || file === "" || /^(?:<anonymous>|native|\[native code\]|index )/u.test(file)) {
     return null;

@@ -8,6 +8,9 @@ import { LIMITS, readReport } from "./report.ts";
 import { describeError } from "./stack.ts";
 import { createTranslator } from "./translate.ts";
 
+export { createMiddleware, createNodeMiddleware } from "./http.ts";
+export type { ReceiveOptions } from "./http.ts";
+
 const FLUSH_DELAY = 2000;
 const MAX_WAITING = 1000;
 const PER_MINUTE = 60;

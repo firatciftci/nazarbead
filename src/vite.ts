@@ -1,47 +1,33 @@
-import { cpSync, existsSync, globSync, mkdirSync, rmSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { resolve } from "node:path";
+import { assertNoMaps, moveMaps } from "./maps.ts";
 
-type Builder = { getClientDirectory: () => string; getBuildDirectory: (name: string) => string };
-type Adapter<TBuilder> = { name: string; adapt: (builder: TBuilder) => void | Promise<void> };
+type ViteConfig = {
+  root: string;
+  build: { outDir: string };
+  environments?: Record<string, { build: { outDir: string } } | undefined>;
+};
 
-function findMaps(directory: string): Array<string> {
-  return existsSync(directory)
-    ? globSync("**/*.map{,.br,.gz}", { cwd: directory })
-    : [];
-}
-
-export function browserSourceMaps() {
+export function privateSourceMaps({ to, publicDirectory }: { to: string; publicDirectory?: string }) {
+  let from = "";
   return {
     name: "nazarbead",
+    apply: "build" as const,
     config: () => ({ environments: { client: { build: { sourcemap: "hidden" as const } } } }),
-  };
-}
+    configResolved({ root, build, environments }: ViteConfig) {
+      from = resolve(root, publicDirectory ?? environments?.["client"]?.build.outDir ?? build.outDir);
+      to = resolve(root, to);
+    },
+    closeBundle: {
+      order: "post" as const,
+      sequential: true,
+      handler(this: { environment?: { name: string } }) {
+        if (this.environment !== undefined && this.environment.name !== "client") {
+          return;
+        }
 
-export function withPrivateMaps<TBuilder extends Builder, TAdapter extends Adapter<TBuilder>>(
-  adapter: TAdapter,
-  { out = "build" }: { out?: string } = {},
-): TAdapter {
-  return {
-    ...adapter,
-    async adapt(builder: TBuilder) {
-      const client = builder.getClientDirectory();
-      const kept = resolve(builder.getBuildDirectory("nazarbead"));
-      rmSync(kept, { recursive: true, force: true });
-      for (const file of findMaps(client)) {
-        mkdirSync(dirname(join(kept, file)), { recursive: true });
-        cpSync(join(client, file), join(kept, file));
-        rmSync(join(client, file));
-      }
-
-      await adapter.adapt(builder);
-      const leaked = findMaps(resolve(out, "client"));
-      if (leaked.length > 0) {
-        throw new Error(`Source maps would be public: ${leaked.slice(0, 5).join(", ")}`);
-      }
-
-      if (existsSync(kept)) {
-        cpSync(kept, resolve(out, "maps"), { recursive: true });
-      }
+        moveMaps(from, to);
+        assertNoMaps(from);
+      },
     },
   };
 }

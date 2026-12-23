@@ -1,7 +1,7 @@
-import type { BrowserOptions, BrowserTracker } from "../browser.ts";
-import { startBrowserTracker } from "../browser.ts";
+import type { BrowserOptions, BrowserTracker } from "../../browser.ts";
+import { startBrowserTracker } from "../../browser.ts";
 
-export type { BrowserOptions, BrowserTracker } from "../browser.ts";
+export type { BrowserOptions, BrowserTracker } from "../../browser.ts";
 
 export function trackErrors(options: BrowserOptions): {
   tracker: BrowserTracker;

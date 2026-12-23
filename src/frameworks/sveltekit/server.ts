@@ -1,4 +1,4 @@
-import type { Tracker } from "../node.ts";
+import type { Tracker } from "../../node.ts";
 
 type ServerEvent = {
   url: URL;

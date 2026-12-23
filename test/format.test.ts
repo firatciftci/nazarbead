@@ -121,7 +121,7 @@ test("the browser part stays under 3 KB compressed", async () => {
   const { rolldown } = await import("rolldown");
   const { gzipSync } = await import("node:zlib");
   const bundle = await rolldown({
-    input: new URL("../src/sveltekit/client.ts", import.meta.url).pathname,
+    input: new URL("../src/frameworks/sveltekit/client.ts", import.meta.url).pathname,
     platform: "browser",
   });
   const { output } = await bundle.generate({ minify: true });

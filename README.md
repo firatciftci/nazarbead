@@ -1,6 +1,6 @@
 # nazarbead
 
-Error tracking without a separate service. nazarbead is a library that runs inside your app and keeps errors in the PostgreSQL database you already have.
+Error tracking without a separate service. nazarbead is a library that runs inside your app and keeps errors in the PostgreSQL database you already have. It works with any framework and has ready-made integrations for React, React Native, Expo, Vue, Svelte, SvelteKit, and Solid.
 
 - Catches errors in browsers, on Node.js servers, and in scripts
 - Groups occurrences of the same bug into one issue, even across deploys
@@ -21,48 +21,146 @@ pnpm add nazarbead
 
 You need Node.js 22.18 or later and PostgreSQL 14 or later.
 
-## Set up a SvelteKit app
+## Set up
 
-These steps are for SvelteKit 3 with `@sveltejs/adapter-node`.
+nazarbead has two parts: a tracker on your server that saves errors, and a small script in your app that sends them there. Both work with any framework.
 
-**1. Create the tracker.** Any client with a `query(text, values)` method works, such as a `pg` pool.
+**1. Create the tracker.** Any PostgreSQL client with a `query(text, values)` method works, such as a `pg` pool.
 
 ```ts
-// src/lib/server/errors.ts
-import { version } from "$app/env";
-import { DATABASE_URL, ERRORS_SECRET } from "$app/env/private";
+// errors.server.ts
 import { createTracker } from "nazarbead/node";
 import { createPostgresStorage } from "nazarbead/postgres";
 import pg from "pg";
 
-export const storage = createPostgresStorage(new pg.Pool({ connectionString: DATABASE_URL }));
+export const storage = createPostgresStorage(
+  new pg.Pool({ connectionString: process.env.DATABASE_URL }),
+);
 
 export const tracker = createTracker({
   app: "shop",
-  version,
+  version: process.env.GIT_COMMIT ?? "dev",
   storage,
-  secret: ERRORS_SECRET,
+  secret: process.env.ERRORS_SECRET,
   mapsDirectory: "build/maps",
 });
 
 tracker.exitOnCrash();
-process.on("sveltekit:shutdown", () => tracker.close());
 ```
 
-`secret` is any long random string. It keys the hashes that count visitors.
+`version` must be the same on the server and in the browser and must change with every release. A Git commit works well. `secret` is any long random string. It keys the hashes that count visitors.
 
-**2. Catch server errors and receive browser errors.**
+**2. Create the tables** before the app starts, for example in your deploy step. Running it again is safe.
+
+```ts
+await storage.migrate();
+```
+
+**3. Receive errors** at `/__errors`. Use the version that matches your server:
+
+```ts
+import { createMiddleware, createNodeMiddleware } from "nazarbead/node";
+
+app.use(createNodeMiddleware(tracker)); // Express, Connect, and plain Node.js servers
+app.use((c, next) => createMiddleware(tracker)(c.req.raw, next)); // servers built on Request and Response
+```
+
+If your server is behind a proxy, pass `getAddress` to return the visitor’s real address. Pass `getUser` to attach the signed-in user’s ID. You can also call `tracker.receive(request, { address })` from any route.
+
+**4. Catch errors in the browser.**
+
+```ts
+// errors.client.ts
+import { startBrowserTracker } from "nazarbead/browser";
+
+export const tracker = startBrowserTracker({ app: "shop", version: import.meta.env.VITE_GIT_COMMIT });
+```
+
+This catches everything that reaches the browser’s own error events. Frameworks often catch errors themselves first, so add yours below.
+
+**5. Keep source maps private.** With Vite, `privateSourceMaps` moves browser source maps out of the public folder and fails the build if any are left there.
+
+```ts
+// vite.config.ts
+import { privateSourceMaps } from "nazarbead/vite";
+
+export default defineConfig({ plugins: [privateSourceMaps({ to: "build/maps" })] });
+```
+
+With another bundler, build hidden source maps and move them into `mapsDirectory`, keeping the same paths as their public URLs.
+
+## Frameworks
+
+### React
+
+```tsx
+import { createRoot } from "react-dom/client";
+import { createRootOptions, ErrorBoundary } from "nazarbead/react";
+import { tracker } from "./errors.client";
+
+createRoot(element, createRootOptions(tracker)).render(<App />);
+```
+
+Requires React 19. `createRootOptions` also works with `hydrateRoot`. When a framework creates the root for you, wrap your app in `ErrorBoundary` instead:
+
+```tsx
+<ErrorBoundary tracker={tracker} fallback={(error, reset) => <button onClick={reset}>Try again</button>}>
+  <App />
+</ErrorBoundary>
+```
+
+### React Native and Expo
+
+```ts
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { startReactNativeTracker } from "nazarbead/react-native";
+
+export const tracker = startReactNativeTracker({
+  app: "shop-app",
+  version: "3.2 (41)",
+  endpoint: "https://shop.example/__errors",
+  storage: AsyncStorage,
+});
+```
+
+Call it before you register your app. It catches fatal errors and unhandled promise rejections in JavaScript and, with `storage`, keeps errors that could not be sent until the next start. `createRootOptions` does not apply here, but `ErrorBoundary` does. Add the app’s name to the server tracker’s `acceptedApps`. This part does not catch crashes in native code.
+
+### Vue
+
+```ts
+import { createErrorsPlugin } from "nazarbead/vue";
+
+createApp(App).use(createErrorsPlugin(tracker)).mount("#app");
+```
+
+An `errorHandler` that you set before the plugin keeps working. In Nuxt, call `nuxtApp.vueApp.use(createErrorsPlugin(tracker))` from a client plugin.
+
+### Svelte 5
+
+Svelte passes errors that a boundary catches to its `onerror`:
+
+```svelte
+<script>
+  import { createBoundaryHandler } from "nazarbead/svelte";
+  import { tracker } from "./errors.client";
+
+  const onerror = createBoundaryHandler(tracker);
+</script>
+
+<svelte:boundary {onerror}>…</svelte:boundary>
+```
+
+### SvelteKit 3
+
+SvelteKit has its own hooks, so these replace steps 3 to 5:
 
 ```ts
 // src/hooks.server.ts
 import { createErrorsHandle, createHandleError } from "nazarbead/sveltekit";
-import { tracker } from "$lib/server/errors";
 
 export const handle = createErrorsHandle(() => tracker);
 export const handleError = createHandleError(() => tracker);
 ```
-
-**3. Catch browser errors.**
 
 ```ts
 // src/hooks.client.ts
@@ -72,33 +170,37 @@ import { trackErrors } from "nazarbead/sveltekit/client";
 export const { handleError } = trackErrors({ app: "shop", version });
 ```
 
-**4. Keep source maps private.** `withPrivateMaps` moves browser source maps out of the public folder and fails the build if any are left there.
-
 ```ts
 // vite.config.ts
-import adapter from "@sveltejs/adapter-node";
-import { sveltekit } from "@sveltejs/kit/vite";
-import { browserSourceMaps, withPrivateMaps } from "nazarbead/vite";
-import { defineConfig } from "vite";
+import { browserSourceMaps, withPrivateMaps } from "nazarbead/sveltekit/vite";
 
 export default defineConfig({
   plugins: [browserSourceMaps(), sveltekit({ adapter: withPrivateMaps(adapter()) })],
 });
 ```
 
-**5. Create the tables** before the app starts, for example in your deploy step. Running it again is safe.
+Set SvelteKit’s `version.name` to your Git commit. With `@sveltejs/adapter-node`, add `process.on("sveltekit:shutdown", () => tracker.close())` to save waiting errors before a shutdown.
+
+### Solid 2
 
 ```ts
-await storage.migrate();
+import { configureClientErrors } from "@solidjs/web";
+import { createErrorHook } from "nazarbead/solid";
+
+configureClientErrors({ onError: createErrorHook(tracker) });
 ```
 
-Set SvelteKit's `version.name` to your Git commit so that nazarbead can tell one release from the next.
+In start mode, do the same on the server with `configureServerErrors` and your server tracker, and receive errors in `src/middleware.ts`:
 
-## Use it without SvelteKit
+```ts
+import { createMiddleware } from "nazarbead/node";
 
-`startBrowserTracker` from `nazarbead/browser` listens for uncaught errors on any page. On the server, pass requests for `/__errors` to `tracker.receive(request, { address })`, which takes and returns standard `Request` and `Response` objects.
+export default [createMiddleware(tracker)];
+```
 
-Report an error yourself with `capture`:
+## Report errors yourself
+
+Pass errors that you handle to `capture`:
 
 ```ts
 try {

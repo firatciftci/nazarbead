@@ -1,38 +1,128 @@
 {
   "name": "nazarbead",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Error tracking without a separate service: a library that runs in your app and keeps errors in your own PostgreSQL database.",
-  "keywords": ["error-tracking", "error-monitoring", "crash-reporting", "errors", "postgresql", "sveltekit"],
+  "keywords": [
+    "error-tracking",
+    "error-monitoring",
+    "crash-reporting",
+    "errors",
+    "postgresql",
+    "react",
+    "react-native",
+    "expo",
+    "vue",
+    "svelte",
+    "sveltekit",
+    "solid"
+  ],
   "homepage": "https://github.com/firatciftci/nazarbead#readme",
   "bugs": "https://github.com/firatciftci/nazarbead/issues",
-  "repository": { "type": "git", "url": "git+https://github.com/firatciftci/nazarbead.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/firatciftci/nazarbead.git"
+  },
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./browser": { "types": "./dist/browser.d.ts", "default": "./dist/browser.js" },
-    "./node": { "types": "./dist/node.d.ts", "default": "./dist/node.js" },
-    "./postgres": { "types": "./dist/postgres.d.ts", "default": "./dist/postgres.js" },
-    "./sveltekit": { "types": "./dist/sveltekit/server.d.ts", "default": "./dist/sveltekit/server.js" },
-    "./sveltekit/client": { "types": "./dist/sveltekit/client.d.ts", "default": "./dist/sveltekit/client.js" },
-    "./vite": { "types": "./dist/vite.d.ts", "default": "./dist/vite.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./postgres": {
+      "types": "./dist/postgres.d.ts",
+      "default": "./dist/postgres.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
+    "./react": {
+      "types": "./dist/frameworks/react.d.ts",
+      "default": "./dist/frameworks/react.js"
+    },
+    "./react-native": {
+      "types": "./dist/frameworks/react-native.d.ts",
+      "default": "./dist/frameworks/react-native.js"
+    },
+    "./vue": {
+      "types": "./dist/frameworks/vue.d.ts",
+      "default": "./dist/frameworks/vue.js"
+    },
+    "./svelte": {
+      "types": "./dist/frameworks/svelte.d.ts",
+      "default": "./dist/frameworks/svelte.js"
+    },
+    "./solid": {
+      "types": "./dist/frameworks/solid.d.ts",
+      "default": "./dist/frameworks/solid.js"
+    },
+    "./sveltekit": {
+      "types": "./dist/frameworks/sveltekit/server.d.ts",
+      "default": "./dist/frameworks/sveltekit/server.js"
+    },
+    "./sveltekit/client": {
+      "types": "./dist/frameworks/sveltekit/client.d.ts",
+      "default": "./dist/frameworks/sveltekit/client.js"
+    },
+    "./sveltekit/vite": {
+      "types": "./dist/frameworks/sveltekit/vite.d.ts",
+      "default": "./dist/frameworks/sveltekit/vite.js"
+    }
   },
-  "files": ["dist"],
-  "publishConfig": { "access": "public" },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "node scripts/build.ts",
     "check": "tsc --noEmit",
-    "test": "node --test \"test/*.test.ts\"",
+    "test": "node --test \"test/*.test.ts\" && node --conditions=browser --test \"test/browser/*.test.ts\"",
     "prepack": "node scripts/build.ts"
   },
   "devDependencies": {
     "@jridgewell/trace-mapping": "0.3.31",
+    "@solidjs/web": "2.0.6",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.3.0",
     "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "rolldown": "1.5.1",
-    "typescript": "7.1.2"
+    "solid-js": "2.0.6",
+    "svelte": "5.63.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vue": "3.5.48"
   },
-  "engines": { "node": ">=22.18" }
+  "engines": {
+    "node": ">=22.18"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "vue": ">=3.4"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  }
 }

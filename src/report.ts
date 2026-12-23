@@ -1,4 +1,4 @@
-export type Platform = "browser" | "node" | "worker" | "ios" | "android";
+export type Platform = "browser" | "node" | "worker" | "ios" | "android" | "react-native";
 
 export type Frame = {
   file: string;
@@ -41,6 +41,7 @@ const PLATFORMS: ReadonlySet<unknown> = new Set<Platform>([
   "worker",
   "ios",
   "android",
+  "react-native",
 ]);
 
 type Fields = Record<string, unknown>;
