@@ -158,7 +158,7 @@ export function createTracker({
   function group(entries: Array<Waiting>): Batch["issues"] {
     const issues = new Map<string, Batch["issues"][number]>();
     for (const { report, user, visitor, isOwnVersion } of entries) {
-      const isOutdated = report.platform === "browser" && !isOwnVersion;
+      const isOutdated = report.platform === "browser" && report.app === app && !isOwnVersion;
       const normalizedMessage = normalizeMessage(report.message);
       const fingerprint = getFingerprint(report);
       const key = `${fingerprint} ${isOutdated} ${report.version}`;

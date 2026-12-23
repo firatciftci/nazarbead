@@ -184,19 +184,51 @@ Set SvelteKit’s `version.name` to your Git commit. With `@sveltejs/adapter-nod
 ### Solid 2
 
 ```ts
-import { configureClientErrors } from "@solidjs/web";
+import { configureClientErrors } from "solid-js";
 import { createErrorHook } from "nazarbead/solid";
 
 configureClientErrors({ onError: createErrorHook(tracker) });
 ```
 
-In start mode, do the same on the server with `configureServerErrors` and your server tracker, and receive errors in `src/middleware.ts`:
+In start mode, do the same on the server with `configureServerErrors` from `@solidjs/web` and your server tracker, and receive errors in `src/middleware.ts`:
 
 ```ts
 import { createMiddleware } from "nazarbead/node";
 
 export default [createMiddleware(tracker)];
 ```
+
+## Cloudflare Workers
+
+A Worker has no direct database connection, so it sends its errors to an app that has a tracker:
+
+```ts
+import { withErrors } from "nazarbead/workers";
+
+export default withErrors(handler, {
+  app: "shop-worker",
+  endpoint: "https://shop.example/__errors",
+  getVersion: (env) => env.CF_VERSION_METADATA.id,
+});
+```
+
+The error is still thrown after it is reported. Add the Worker’s name to the tracker’s `acceptedApps`.
+
+## Accept reports from Sentry’s libraries
+
+An app that already uses a Sentry library, in any language, can report to nazarbead without code changes. Add the middleware to your server and point the app’s DSN at it:
+
+```ts
+import { createSentryMiddleware } from "nazarbead/sentry";
+
+createSentryMiddleware(tracker, { projects: { "7": "shop-python" } });
+```
+
+```text
+https://any-key@shop.example/7
+```
+
+Only errors and messages are kept. Performance data, replays, breadcrumbs, and request contents are ignored. Add each name in `projects` to the tracker’s `acceptedApps`. The key in the DSN is not checked.
 
 ## Report errors yourself
 

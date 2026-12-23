@@ -1,6 +1,6 @@
 {
   "name": "nazarbead",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Error tracking without a separate service: a library that runs in your app and keeps errors in your own PostgreSQL database.",
   "keywords": [
     "error-tracking",
@@ -77,6 +77,14 @@
     "./sveltekit/vite": {
       "types": "./dist/frameworks/sveltekit/vite.d.ts",
       "default": "./dist/frameworks/sveltekit/vite.js"
+    },
+    "./workers": {
+      "types": "./dist/workers.d.ts",
+      "default": "./dist/workers.js"
+    },
+    "./sentry": {
+      "types": "./dist/sentry.d.ts",
+      "default": "./dist/sentry.js"
     }
   },
   "files": [
@@ -93,6 +101,7 @@
   },
   "devDependencies": {
     "@jridgewell/trace-mapping": "0.3.31",
+    "@sentry/node": "11.28.0",
     "@solidjs/web": "2.0.6",
     "@types/jsdom": "^30.0.0",
     "@types/node": "26.6.12",
