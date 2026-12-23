@@ -6,7 +6,7 @@ const MAX_REPORTS = 10;
 const SEND_DELAY = 1000;
 
 const NOISE =
-  /^(?:Script error\.?|ResizeObserver loop.*|Failed to fetch.*|Load failed.*|NetworkError when attempting.*|The (?:operation was aborted|network connection was lost|Internet connection appears to be offline).*|(?:signal is aborted|The user aborted a request).*|cancell?ed|navigation (?:was )?aborted|Importing a module script failed.*|error loading dynamically imported module.*|Unable to preload CSS.*|Non-Error promise rejection captured.*)$/iu;
+  /^(?:Script error\.?|ResizeObserver loop.*|Failed to fetch.*|Load failed.*|NetworkError when attempting.*|The (?:operation was aborted|network connection was lost|Internet connection appears to be offline).*|(?:signal is aborted|The user aborted a request).*|cancell?ed|navigation (?:was )?aborted|Transition was (?:skipped|aborted because of invalid state).*|Importing a module script failed.*|error loading dynamically imported module.*|Unable to preload CSS.*|Non-Error promise rejection captured.*)$/iu;
 const EXTENSION = /^(?:chrome|moz|safari|safari-web|webkit-masked|ms-browser)-?(?:extension|url):/iu;
 
 export type CaptureTarget = {
