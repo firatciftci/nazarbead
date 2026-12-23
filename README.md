@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/firatciftci/nazarbead/main/.github/assets/logo-dark.svg">
+  <img src="https://raw.githubusercontent.com/firatciftci/nazarbead/main/.github/assets/logo.svg" alt="" width="128" height="128">
+</picture>
+
 # nazarbead
 
 Error tracking without a separate service. nazarbead is a library that runs inside your app and keeps errors in the PostgreSQL database you already have. It works with any framework and has ready-made integrations for React, React Native, Expo, Vue, Svelte, SvelteKit, and Solid.
