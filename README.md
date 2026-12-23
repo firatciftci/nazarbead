@@ -295,6 +295,10 @@ Anything beyond a limit is dropped and counted in `getHealth()`. If the database
 
 `/__errors` is public, so anyone can send it a made-up report. Always show stored text as plain text, never as HTML.
 
+## Contributing
+
+Bug reports and pull requests are welcome. Start with the [contributing guide](./CONTRIBUTING.md), and report security problems [privately](./SECURITY.md).
+
 ## The name
 
 A nazar bead is a blue glass charm shaped like an eye, traditionally believed to protect against harm. When one cracks, people say it has done its job.

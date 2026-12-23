@@ -1,0 +1,43 @@
+name: Bug report
+description: Something doesn't work the way the docs say
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for reporting a bug. A small reproduction gets it fixed much faster. If it's a security problem, report it privately instead: https://github.com/firatciftci/nazarbead/security/advisories/new"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Include any error messages.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: A link to a repository or StackBlitz project, or the smallest code that shows the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Your versions of nazarbead, Node.js, PostgreSQL, and your framework.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part is it about?
+      options:
+        - Catching errors in a browser or an app
+        - The server tracker
+        - PostgreSQL storage
+        - Source maps and stack traces
+        - Grouping
+        - Sentry compatibility
+        - Something else
+    validations:
+      required: true
