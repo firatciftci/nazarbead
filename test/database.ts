@@ -11,6 +11,7 @@ export async function openTestDatabase() {
   const url = new URL(server);
   url.pathname = `/${name}`;
   const pool = new pg.Pool({ connectionString: url.href, max: 4 });
+  pool.on("error", () => {});
   const storage = createPostgresStorage(pool);
   await Promise.all([storage.migrate(), storage.migrate(), storage.migrate()]);
 
