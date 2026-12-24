@@ -208,6 +208,8 @@ export type IssueFilter = {
   app?: string | null;
   state?: IssueState | null;
   search?: string | null;
+  firstVersion?: string | null;
+  since?: Date | null;
   before?: { lastAt: Date; id: string } | null;
   limit?: number;
 };
@@ -243,7 +245,7 @@ export type PostgresStorage = Storage & {
   list: (filter?: IssueFilter) => Promise<Array<ListedIssue>>;
   countByState: () => Promise<Record<IssueState, number>>;
   get: (id: string) => Promise<IssueDetails | null>;
-  setState: (ids: Array<string>, state: IssueState, by: string) => Promise<void>;
+  setState: (ids: Array<string>, state: IssueState, by: string) => Promise<Array<string>>;
   findSpikes: () => Promise<Array<Spike>>;
   getHealth: () => Promise<{
     lastAt: Date | null;
@@ -320,14 +322,23 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
         await client.query(statement);
       }
     },
-    async list({ app = null, state = null, search = null, before = null, limit = 50 } = {}) {
+    async list({
+      app = null,
+      state = null,
+      search = null,
+      firstVersion = null,
+      since = null,
+      before = null,
+      limit = 50,
+    } = {}) {
       return rows<ListedIssue>(
         `select ${ISSUE_COLUMNS}, ${days("i")} from nazarbead.issues i
           where ($1::text is null or i.app = $1) and ($2::text is null or i.state = $2)
             and ($3::text is null or strpos(lower(concat_ws(' ', i.type, i.message, i.culprit)), lower($3)) > 0)
             and ($4::timestamptz is null or (date_trunc('milliseconds', i.last_at), i.id) < ($4, $5::bigint))
+            and ($7::text is null or starts_with(i.first_version, $7)) and ($8::timestamptz is null or i.last_at >= $8)
           order by date_trunc('milliseconds', i.last_at) desc, i.id desc limit $6`,
-        [app, state, search, before?.lastAt ?? null, before?.id ?? null, limit],
+        [app, state, search, before?.lastAt ?? null, before?.id ?? null, limit, firstVersion, since],
       );
     },
     async countByState() {
@@ -363,11 +374,12 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
       return { ...issue, versions, systems, paths, examples };
     },
     async setState(ids, state, by) {
-      await client.query(
+      const changed = await rows<{ id: string }>(
         `update nazarbead.issues set state = $2, state_changed_at = now(), state_changed_by = $3
-          where id = any($1::bigint[]) and state <> $2`,
+          where id = any($1::bigint[]) and state <> $2 returning id::text`,
         [ids, state, by],
       );
+      return changed.map(({ id }) => id);
     },
     async findSpikes() {
       return rows<Spike>(

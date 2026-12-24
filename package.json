@@ -85,6 +85,10 @@
     "./sentry": {
       "types": "./dist/sentry.d.ts",
       "default": "./dist/sentry.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "default": "./dist/mcp.js"
     }
   },
   "bin": {
@@ -104,6 +108,8 @@
   },
   "devDependencies": {
     "@jridgewell/trace-mapping": "0.3.31",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@sentry/node": "11.28.0",
     "@solidjs/web": "2.0.6",
     "@types/jsdom": "^30.0.0",
@@ -126,11 +132,15 @@
     "node": ">=22.18"
   },
   "peerDependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
     "pg": ">=8",
     "react": ">=19",
     "vue": ">=3.4"
   },
   "peerDependenciesMeta": {
+    "@modelcontextprotocol/server": {
+      "optional": true
+    },
     "pg": {
       "optional": true
     },

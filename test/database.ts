@@ -19,6 +19,7 @@ export async function openTestDatabase() {
 
   return {
     pool,
+    url: url.href,
     storage,
     async [Symbol.asyncDispose]() {
       await pool.end();

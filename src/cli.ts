@@ -13,10 +13,14 @@ import { readAppleSymbols } from "./apple.ts";
 import { sourcePath } from "./paths.ts";
 import { createPostgresStorage } from "./postgres.ts";
 
-const USAGE = `Usage: nazarbead symbols --app <name> --version <version> <dSYM | mapping.txt | file.map>...
+const USAGE = `Usage:
+  nazarbead symbols --app <name> --version <version> <dSYM | mapping.txt | file.map>...
+    Saves the files that translate crashes from one build of an app. Run it from the app's root folder, so that file names are stored relative to it.
 
-Saves the files that translate crashes from one build of an app, in the database at DATABASE_URL.
-Run it from the app's root folder, so that file names are stored relative to it.`;
+  nazarbead mcp [--write]
+    Lets an agent on this computer read errors over MCP, and with --write also change their state.
+
+Both use the database at DATABASE_URL.`;
 
 type SourceMap = { version: number; sources?: Array<string | null>; names?: Array<string>; mappings?: string };
 
@@ -104,19 +108,45 @@ async function saveSymbols(paths: Array<string>, app: string, version: string, c
   }
 }
 
+async function serveErrors(connectionString: string, canWrite: boolean) {
+  const [{ default: pg }, { serveStdio }, { createErrorServer }] = await Promise.all([
+    loadPostgres(),
+    import("@modelcontextprotocol/server/stdio"),
+    import("./mcp.ts"),
+  ]).catch(() => {
+    throw new Error("Install pg and @modelcontextprotocol/server in this project first.");
+  });
+  const pool = new pg.Pool({ connectionString, max: 2 });
+  pool.on("error", (error) => console.error(error.message));
+  if (!canWrite) {
+    pool.on("connect", (client) => void client.query("set default_transaction_read_only = on"));
+  }
+
+  const storage = createPostgresStorage(pool);
+  serveStdio(() => {
+    const server = createErrorServer({ storage, ...(canWrite ? { writer: "agent" } : {}) });
+    server.server.onclose = () => void pool.end();
+    return server;
+  });
+}
+
 try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { app: { type: "string" }, version: { type: "string" }, help: { type: "boolean", short: "h" } },
+    options: { app: { type: "string" }, version: { type: "string" }, write: { type: "boolean" }, help: { type: "boolean", short: "h" } },
   });
   const [command, ...paths] = positionals;
   const databaseUrl = process.env["DATABASE_URL"] ?? "";
   if (values.help === true) {
     console.log(USAGE);
-  } else if (command !== "symbols" || values.app === undefined || values.version === undefined || paths.length === 0) {
+  } else if (command !== "mcp" && command !== "symbols") {
     throw new Error(USAGE);
   } else if (databaseUrl === "") {
     throw new Error("Set DATABASE_URL to the database that nazarbead uses.");
+  } else if (command === "mcp") {
+    await serveErrors(databaseUrl, values.write === true);
+  } else if (values.app === undefined || values.version === undefined || paths.length === 0) {
+    throw new Error(USAGE);
   } else {
     await saveSymbols(paths, values.app, values.version, databaseUrl);
   }

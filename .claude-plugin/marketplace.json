@@ -1,0 +1,12 @@
+{
+  "name": "nazarbead",
+  "description": "Skills for projects that record their errors with nazarbead",
+  "owner": { "name": "Firat Ciftci" },
+  "plugins": [
+    {
+      "name": "nazarbead",
+      "source": "./plugins/nazarbead",
+      "description": "Finds, explains, and fixes errors recorded by nazarbead"
+    }
+  ]
+}

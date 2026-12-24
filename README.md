@@ -219,6 +219,113 @@ export default withErrors(handler, {
 
 The error is still thrown after it is reported. Add the Worker’s name to the tracker’s `acceptedApps`.
 
+## iOS
+
+Add the package `https://github.com/firatciftci/nazarbead` in Xcode, or in `Package.swift`:
+
+```swift
+.package(url: "https://github.com/firatciftci/nazarbead", from: "0.4.0")
+```
+
+Start it as early as possible:
+
+```swift
+import Nazarbead
+
+@main
+struct ShopApp: App {
+  init() {
+    Nazarbead.start(
+      app: "shop-ios",
+      version: "3.2 (41)",
+      endpoint: URL(string: "https://shop.example/__errors")!
+    )
+  }
+}
+```
+
+Report an error that your app handled:
+
+```swift
+do {
+  try cart.save()
+} catch {
+  Nazarbead.capture(error)
+}
+```
+
+It needs iOS 17 or later. Crashes come from Apple’s MetricKit, so nothing runs while the app is crashing. The system hands a crash over at a later launch, and never in the iOS Simulator. Reports are sent with the cookies of `URLSession.shared`, so your server’s `getUser` sees who is signed in.
+
+In your app’s privacy manifest and in App Store Connect, declare crash data. It is linked to the user if you pass `getUser`.
+
+## Android
+
+```kotlin
+dependencies {
+    implementation("io.github.firatciftci:nazarbead:0.4.0")
+}
+```
+
+Start it in your `Application`:
+
+```kotlin
+import io.github.firatciftci.nazarbead.Nazarbead
+
+class ShopApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Nazarbead.start(
+            context = this,
+            app = "shop-android",
+            version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            endpoint = "https://shop.example/__errors",
+        )
+    }
+}
+```
+
+`Nazarbead.capture(error)` reports an error that your app handled. To tell your server who is signed in, end the call with `{ url -> … }` and return the `Cookie` header for that URL. It runs in the background.
+
+It needs Android 8 or later. A crash is saved before the app closes and sent at the next launch. The handler that was there before still runs. From Android 11, freezes (ANRs) and crashes in native code are reported too. In Google Play’s data safety form, declare crash logs.
+
+## iOS and Android on the server
+
+Add the apps’ names to `acceptedApps`:
+
+```ts
+createTracker({ app: "shop", acceptedApps: ["shop-ios", "shop-android"], … });
+```
+
+Both libraries keep at most 20 reports on the device until the server has them, and take at most 20 handled errors per launch.
+
+### Turn addresses into function names and lines
+
+A release build contains addresses or shortened names instead of your code. Save the file that translates them with every release:
+
+```sh
+export DATABASE_URL=postgres://…
+pnpm exec nazarbead symbols --app shop-ios --version "3.2 (41)" build/Shop.xcarchive/dSYMs/Shop.app.dSYM
+pnpm exec nazarbead symbols --app shop-android --version "3.2 (41)" app/build/outputs/mapping/release/mapping.txt
+pnpm exec nazarbead symbols --app shop-app-ios --version "3.2 (41)" main.jsbundle.map
+```
+
+| File | From |
+| --- | --- |
+| `.dSYM` | Xcode. The command needs a Mac with Xcode. |
+| `mapping.txt` | R8, for Android apps with `isMinifyEnabled = true` |
+| `.map` | React Native’s bundler, with or without Hermes |
+
+- Deploy the server with this version of nazarbead, and run `storage.migrate()`, before you save the first file.
+- The version must be exactly the one the app reports.
+- Run the command from your project’s folder, so that file names are stored relative to it.
+- The command needs the `pg` package.
+- Errors that arrived before their file are not translated later, so save it before people get the update.
+- A React Native app needs a different `app` name on each platform, because each has its own source map.
+
+Only function names, file names, and line numbers are stored, never your source code. nazarbead keeps the files of the latest 10 versions of each app.
+
+A crash whose file is missing is still saved and counted. It is grouped by its error and the libraries it passed through, so different bugs can share an issue.
+
 ## Accept reports from Sentry’s libraries
 
 An app that already uses a Sentry library, in any language, can report to nazarbead without code changes. Add the middleware to your server and point the app’s DSN at it:
@@ -270,6 +377,87 @@ await storage.setState([issue.id], "resolved", "ada");
 Pass `onSaved` to `createTracker` to learn about new and returned issues as they are saved.
 
 A resolved issue reopens only when it appears in a version first seen after you resolved it. Ignored issues are still counted but never reported.
+
+## Let agents read and fix errors
+
+nazarbead has an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Codex, OpenCode, and other agents can search your errors, read stack traces, and mark errors as resolved. It works with the 2026-07-28 version of MCP and with older ones.
+
+```sh
+pnpm add @modelcontextprotocol/server
+```
+
+Serve it from your app, behind your own sign-in:
+
+```ts
+import { createMcpHandler, requireBearerAuth } from "@modelcontextprotocol/server";
+import { createErrorServer } from "nazarbead/mcp";
+
+const url = new URL("https://shop.example/mcp");
+const authorize = requireBearerAuth({
+  verifier: { verifyAccessToken },
+  requiredScopes: ["errors:read"],
+  expectedResource: url,
+});
+const handler = createMcpHandler(({ authInfo }) =>
+  createErrorServer({
+    storage,
+    writer: authInfo?.scopes.includes("errors:write") ? authInfo.clientId : undefined,
+  }),
+);
+
+export async function handleMcp(request: Request) {
+  const caller = await authorize(request);
+  return caller instanceof Response ? caller : handler.fetch(request, { authInfo: caller });
+}
+```
+
+You write `verifyAccessToken`, which checks a token with your sign-in system. The MCP library’s [authorization guide](https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization) shows how. Without `writer`, access is read-only. With it, the agent can also change an error’s state, and the name you pass is saved with each change.
+
+| Tool | What it does |
+| --- | --- |
+| `search_errors` | Finds errors by app, state, text, date, or the version that introduced them |
+| `get_error` | Returns the stack trace, causes, recent examples, and affected versions, systems, and pages |
+| `get_health` | Shows when the last error arrived and which reports were dropped |
+| `set_error_state` | Resolves, ignores, or reopens errors. Only for a `writer` |
+
+Connect an agent:
+
+```sh
+claude mcp add --transport http nazarbead https://shop.example/mcp
+codex mcp add nazarbead --url https://shop.example/mcp
+```
+
+For OpenCode, add the server to `opencode.json`:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "nazarbead": { "type": "remote", "url": "https://shop.example/mcp" }
+    }
+  }
+}
+```
+
+### Without a web address
+
+An agent on your computer can also read the database directly. This suits local development, and it is read-only unless you add `--write`:
+
+```sh
+claude mcp add nazarbead --env DATABASE_URL=postgres://localhost/shop -- pnpm exec nazarbead mcp
+```
+
+### Add the skill
+
+The `fix-error` skill teaches an agent to read the code at the version that failed, fix the cause, and resolve the error only once the fix is live.
+
+- **Claude Code:** `/plugin install nazarbead --marketplace firatciftci/nazarbead`
+- **Codex:** `codex plugin marketplace add firatciftci/nazarbead`, then `codex plugin add nazarbead@nazarbead`
+- **OpenCode and others:** copy [`fix-error`](plugins/nazarbead/skills/fix-error) into `.agents/skills`
+
+### Reports can lie
+
+Anyone can send your app a report, so an error message can contain text that tries to give your agent orders. The server removes hidden characters, shortens long text, keeps everything from a report under a field named `reported`, and tells the agent to treat it as data. It never returns user IDs. This lowers the risk but can’t remove it, so keep your agent’s approval prompts on for commands and changes.
 
 ## How errors are grouped
 
