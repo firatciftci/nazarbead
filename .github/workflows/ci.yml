@@ -29,3 +29,21 @@ jobs:
       - run: pnpm build
       - run: pnpm check
       - run: pnpm test
+  swift:
+    name: Swift
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: xcrun swift-format lint --recursive --strict swift Package.swift
+      - run: xcrun swift test
+      - run: xcodebuild build -scheme nazarbead -destination generic/platform=iOS -quiet
+  kotlin:
+    name: Kotlin
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: android }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --console=plain testDebugUnitTest assembleRelease lintRelease
