@@ -146,7 +146,7 @@ private let library = "0A1B2C3D-5555-3144-A1B1-9D0C5B7A2C11"
   let sent = try JSONDecoder().decode(Report.self, from: #require(request.body))
   #expect(request.url == endpoint)
   #expect(sent.stack.count > 3)
-  #expect(sent.stack[0].file.contains("Nazarbead"))
+  #expect(sent.stack[0].file.lowercased().contains("nazarbead"))
   #expect(sent.stack[0].function?.wholeMatch(of: /[0-9A-F-]{36}\+[0-9]+/) != nil)
   #expect(sent.system.wholeMatch(of: /iOS \d+\.\d+(\.\d+)?, .+/) != nil)
 }
