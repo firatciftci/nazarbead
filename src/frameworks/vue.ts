@@ -1,7 +1,9 @@
 import type { App } from "vue";
 import type { CaptureTarget } from "../browser.ts";
 
-export function createErrorsPlugin({ capture }: CaptureTarget) {
+export function createErrorsPlugin({ capture }: CaptureTarget): {
+  install(app: App): void;
+} {
   return {
     install(app: App) {
       const previous = app.config.errorHandler;

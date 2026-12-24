@@ -7,7 +7,12 @@ type Builder = {
   getBuildDirectory: (name: string) => string;
 };
 
-export function browserSourceMaps() {
+export function browserSourceMaps(): {
+  name: string;
+  config: () => {
+    environments: { client: { build: { sourcemap: "hidden" } } };
+  };
+} {
   return {
     name: "nazarbead",
     config: () => ({

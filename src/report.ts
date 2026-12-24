@@ -73,7 +73,9 @@ function position(value: unknown): number | undefined {
     : undefined;
 }
 
-function defined<T extends Fields>(fields: T) {
+function defined<T extends Fields>(
+  fields: T,
+): { [K in keyof T]: Exclude<T[K], undefined> } {
   return Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined),
   ) as { [K in keyof T]: Exclude<T[K], undefined> };
@@ -90,7 +92,7 @@ function readStack(value: unknown): Array<Frame> {
       continue;
     }
 
-    const file = text(entry["file"]);
+    const file = text(entry.file);
     if (file === undefined) {
       continue;
     }
@@ -98,11 +100,11 @@ function readStack(value: unknown): Array<Frame> {
     frames.push(
       defined({
         file,
-        function: text(entry["function"]),
-        line: position(entry["line"]),
-        column: position(entry["column"]),
-        own: typeof entry["own"] === "boolean" ? entry["own"] : undefined,
-      }) as Frame,
+        function: text(entry.function),
+        line: position(entry.line),
+        column: position(entry.column),
+        own: typeof entry.own === "boolean" ? entry.own : undefined,
+      }),
     );
   }
 
@@ -111,49 +113,48 @@ function readStack(value: unknown): Array<Frame> {
 
 /** Reads one report from untrusted input, or returns `null` when it isn't one. */
 export function readReport(value: unknown, now = Date.now()): Report | null {
-  if (!isFields(value) || value["format"] !== 1) {
+  if (!isFields(value) || value.format !== 1) {
     return null;
   }
 
-  const app = text(value["app"], 64);
-  const version = text(value["version"], 64);
-  const type = text(value["type"], 128);
+  const app = text(value.app, 64);
+  const version = text(value.version, 64);
+  const type = text(value.type, 128);
   if (
     app === undefined ||
     version === undefined ||
     type === undefined ||
-    !PLATFORMS.has(value["platform"])
+    !PLATFORMS.has(value.platform)
   ) {
     return null;
   }
 
-  const sent =
-    typeof value["at"] === "string" ? Date.parse(value["at"]) : Number.NaN;
+  const sent = typeof value.at === "string" ? Date.parse(value.at) : NaN;
   const oldest = now - 30 * 86_400_000;
-  const causes = Array.isArray(value["causes"])
-    ? value["causes"]
+  const causes = Array.isArray(value.causes)
+    ? value.causes
         .slice(0, LIMITS.causes)
         .filter(isFields)
         .map((cause) => ({
-          type: text(cause["type"], 128) ?? "Error",
-          message: text(cause["message"], LIMITS.message) ?? "",
-          stack: readStack(cause["stack"]),
+          type: text(cause.type, 128) ?? "Error",
+          message: text(cause.message, LIMITS.message) ?? "",
+          stack: readStack(cause.stack),
         }))
     : [];
 
   return defined({
     format: 1,
     app,
-    platform: value["platform"] as Platform,
+    platform: value.platform as Platform,
     version,
     type,
-    message: text(value["message"], LIMITS.message) ?? "",
-    stack: readStack(value["stack"]),
+    message: text(value.message, LIMITS.message) ?? "",
+    stack: readStack(value.stack),
     at: new Date(sent >= oldest && sent <= now ? sent : now).toISOString(),
-    count: Math.min(Math.max(position(value["count"]) ?? 1, 1), 1000),
+    count: Math.min(Math.max(position(value.count) ?? 1, 1), 1000),
     causes: causes.length > 0 ? causes : undefined,
-    path: text(value["path"]),
-    system: text(value["system"]),
-    group: text(value["group"], 128),
-  }) as Report;
+    path: text(value.path),
+    system: text(value.system),
+    group: text(value.group, 128),
+  });
 }

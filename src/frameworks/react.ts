@@ -1,9 +1,13 @@
 import type { ReactNode } from "react";
-import type { CaptureTarget } from "../browser.ts";
 import { Component } from "react";
+import type { CaptureTarget } from "../browser.ts";
 
-export function createRootOptions({ capture }: CaptureTarget) {
-  function report(error: unknown) {
+export function createRootOptions({ capture }: CaptureTarget): {
+  onUncaughtError: (error: unknown) => void;
+  onCaughtError: (error: unknown) => void;
+  onRecoverableError: (error: unknown) => void;
+} {
+  function report(error: unknown): void {
     console.error(error);
     capture(error);
   }
@@ -25,13 +29,15 @@ export class ErrorBoundary extends Component<
   ErrorBoundaryProps,
   { failure: { error: unknown } | null }
 > {
-  override state: { failure: { error: unknown } | null } = { failure: null };
-
-  static getDerivedStateFromError(error: unknown) {
+  static getDerivedStateFromError(error: unknown): {
+    failure: { error: unknown };
+  } {
     return { failure: { error } };
   }
 
-  override componentDidCatch(error: unknown) {
+  override state: { failure: { error: unknown } | null } = { failure: null };
+
+  override componentDidCatch(error: unknown): void {
     this.props.tracker.capture(error);
   }
 

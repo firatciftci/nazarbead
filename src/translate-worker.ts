@@ -1,12 +1,13 @@
-import type { Frame } from "./report.ts";
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, sep } from "node:path";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { parentPort } from "node:worker_threads";
 import { gunzipSync } from "node:zlib";
 import type { AppleIndex } from "./apple.ts";
 import type { R8Index } from "./r8.ts";
+import type { Frame } from "./report.ts";
 import type { SymbolFormat } from "./storage.ts";
 import { findAppleFrames, openAppleTable, readAppleAddress } from "./apple.ts";
 import { openR8Mapping, translateR8Error } from "./r8.ts";
@@ -37,7 +38,7 @@ const MAX_SYMBOLS = 3;
 const MISSING_FOR = 60_000;
 const maps = new Map<string, Promise<TraceMap | null>>();
 
-function loadMap(path: string): Promise<TraceMap | null> {
+async function loadMap(path: string): Promise<TraceMap | null> {
   const known = maps.get(path);
   if (known !== undefined) {
     maps.delete(path);
@@ -127,15 +128,14 @@ async function translate(request: TranslateRequest): Promise<Array<Frame>> {
       column: found.column + 1,
       own:
         !file.startsWith("node_modules/") && !file.startsWith(".svelte-kit/"),
-      ...(request.isBrowser || frame.function === undefined
-        ? {}
-        : { function: frame.function }),
+      ...(!request.isBrowser &&
+        frame.function !== undefined && { function: frame.function }),
     });
   }
 
   for (const [index, frame] of frames.entries()) {
     const name = names[index + 1];
-    if (request.isBrowser && frame.own !== undefined && name !== undefined) {
+    if (name !== undefined && request.isBrowser && frame.own !== undefined) {
       frame.function = name;
     }
   }
@@ -155,16 +155,19 @@ const loading = new Map<string, (data: Uint8Array | null) => void>();
 function openSymbols(format: SymbolFormat, data: Uint8Array): Symbols {
   const content = gunzipSync(data);
   switch (format) {
-    case "apple":
+    case "apple": {
       return { format, table: openAppleTable(content.toString()) };
-    case "r8":
+    }
+    case "r8": {
       return { format, mapping: openR8Mapping(content) };
-    case "source-map":
+    }
+    case "source-map": {
       return { format, map: new TraceMap(content.toString()) };
+    }
   }
 }
 
-function loadSymbols(key: SymbolKey): Promise<Symbols | null> {
+async function loadSymbols(key: SymbolKey): Promise<Symbols | null> {
   const name = JSON.stringify([key.app, key.format, key.build]);
   const known = symbols.get(name);
   symbols.delete(name);
@@ -187,7 +190,8 @@ function loadSymbols(key: SymbolKey): Promise<Symbols | null> {
       if (found === null) {
         setTimeout(() => symbols.delete(name), MISSING_FOR).unref();
       } else {
-        for (const oldest of [...present.keys()].slice(0, 1 - MAX_SYMBOLS)) {
+        const excess = [...present].slice(0, 1 - MAX_SYMBOLS);
+        for (const oldest of excess) {
           present.delete(oldest);
           symbols.delete(oldest);
         }
@@ -262,7 +266,7 @@ function translateBundleFrame(map: TraceMap, frame: Frame): Frame {
   const called = frame.function ?? found.name;
   return {
     file: found.source.replace(/^\//u, ""),
-    ...(called === null ? {} : { function: called }),
+    ...(called !== null && { function: called }),
     line: found.line,
     column: found.column + 1,
     own: !found.source.startsWith("/"),

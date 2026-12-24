@@ -1,8 +1,8 @@
-import type { Cause, Frame, Report } from "./report.ts";
-import type { ListedIssue, PostgresStorage } from "./postgres.ts";
-import type { IssueState } from "./storage.ts";
 import type { JsonSchemaType } from "@modelcontextprotocol/server";
 import { fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
+import type { ListedIssue, PostgresStorage } from "./postgres.ts";
+import type { Cause, Frame, Report } from "./report.ts";
+import type { IssueState } from "./storage.ts";
 
 export type ErrorServerOptions = {
   storage: Pick<
@@ -24,7 +24,7 @@ const LIMITS = { list: 300, frames: 30, page: 20 } as const;
 
 const STATES: ReadonlyArray<IssueState> = ["open", "resolved", "ignored"];
 
-const ID = { type: "string", pattern: "^[1-9]\\d{0,17}$" } as const;
+const ID = { type: "string", pattern: String.raw`^[1-9]\d{0,17}$` } as const;
 const TEXT = { type: "string" } as const;
 const NUMBER = { type: "number" } as const;
 const NULLABLE_TEXT = { type: ["string", "null"] } as const;
@@ -77,7 +77,7 @@ const FRAMES = list(
 const COUNTS = list(object({ name: TEXT, count: NUMBER }));
 
 function clean(text: string, length = 1000) {
-  const visible = text.replace(HIDDEN, "");
+  const visible = text.replaceAll(HIDDEN, "");
   return visible.length > length ? `${visible.slice(0, length)}…` : visible;
 }
 
@@ -108,9 +108,9 @@ function cleanStack(stack: Array<Frame>) {
     .map((frame) => ({
       ...frame,
       file: cleanLine(frame.file),
-      ...(frame.function === undefined
-        ? {}
-        : { function: cleanLine(frame.function) }),
+      ...(frame.function !== undefined && {
+        function: cleanLine(frame.function),
+      }),
     }));
 }
 
@@ -138,10 +138,8 @@ function describeExample({
     version: cleanLine(report.version),
     ...cleanCause(report),
     causes: (report.causes ?? []).map((cause) => cleanCause(cause)),
-    ...(report.path === undefined ? {} : { path: cleanLine(report.path) }),
-    ...(report.system === undefined
-      ? {}
-      : { system: cleanLine(report.system) }),
+    ...(report.path !== undefined && { path: cleanLine(report.path) }),
+    ...(report.system !== undefined && { system: cleanLine(report.system) }),
   };
 }
 
@@ -150,7 +148,7 @@ function writeCursor({ lastAt, id }: { lastAt: Date; id: string }) {
 }
 
 function readCursor(cursor: string) {
-  const [time = "", id = ""] = cursor.split("-");
+  const [time = "", id = ""] = cursor.split("-", 2);
   return { lastAt: new Date(Number(time)), id };
 }
 
@@ -210,7 +208,7 @@ export function createErrorServer({
           },
           since: {
             ...TEXT,
-            pattern: "^\\d{4}-\\d{2}-\\d{2}(T[\\d:.]+(Z|[+-]\\d{2}:\\d{2}))?$",
+            pattern: String.raw`^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$`,
             description:
               "Only errors that happened since this ISO 8601 date or time",
           },
@@ -222,7 +220,7 @@ export function createErrorServer({
           },
           cursor: {
             ...TEXT,
-            pattern: "^\\d{1,15}-[1-9]\\d{0,17}$",
+            pattern: String.raw`^\d{1,15}-[1-9]\d{0,17}$`,
             description: "nextCursor from the previous page",
           },
         },
@@ -281,9 +279,8 @@ export function createErrorServer({
             file: issue.culprit === null ? null : cleanLine(issue.culprit),
           },
         })),
-        ...(found.length > limit && last !== undefined
-          ? { nextCursor: writeCursor(last) }
-          : {}),
+        ...(found.length > limit &&
+          last !== undefined && { nextCursor: writeCursor(last) }),
       });
     },
   );

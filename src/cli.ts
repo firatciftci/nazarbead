@@ -1,14 +1,16 @@
 #!/usr/bin/env node
-import type { SymbolFile } from "./postgres.ts";
+import type * as Postgres from "pg";
 import { spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import process from "node:process";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { gzip } from "node:zlib";
+import type { SymbolFile } from "./postgres.ts";
 import { readAppleSymbols } from "./apple.ts";
 import { sourcePath } from "./paths.ts";
 import { createPostgresStorage } from "./postgres.ts";
@@ -78,7 +80,8 @@ async function readSourceMap(
 }
 
 async function isMapping(path: string): Promise<boolean> {
-  for await (const line of createInterface({ input: createReadStream(path) })) {
+  const lines = createInterface({ input: createReadStream(path) });
+  for await (const line of lines) {
     if (line.trim() !== "" && !line.startsWith("#")) {
       return / -> \S+:$/u.test(line);
     }
@@ -103,14 +106,14 @@ async function read(path: string, version: string): Promise<Array<Build>> {
   throw new Error(`${path} is not a dSYM, an R8 mapping, or a source map.`);
 }
 
-async function loadPostgres(): Promise<typeof import("pg")> {
+async function loadPostgres(): Promise<typeof Postgres> {
   try {
     return await import("pg");
   } catch {
     const path = createRequire(join(process.cwd(), "package.json")).resolve(
       "pg",
     );
-    return (await import(pathToFileURL(path).href)) as typeof import("pg");
+    return (await import(pathToFileURL(path).href)) as typeof Postgres;
   }
 }
 
@@ -119,13 +122,14 @@ async function saveSymbols(
   app: string,
   version: string,
   connectionString: string,
-) {
+): Promise<void> {
   const { default: pg } = await loadPostgres();
   const client = new pg.Client({ connectionString });
   const storage = createPostgresStorage(client);
-  const builds = (
-    await Promise.all(paths.map((path) => read(path, version)))
-  ).flat();
+  const found = await Promise.all(
+    paths.map(async (path) => read(path, version)),
+  );
+  const builds = found.flat();
   if (builds.length === 0) {
     throw new Error("No symbols found.");
   }
@@ -144,7 +148,10 @@ async function saveSymbols(
   }
 }
 
-async function serveErrors(connectionString: string, canWrite: boolean) {
+async function serveErrors(
+  connectionString: string,
+  canWrite: boolean,
+): Promise<void> {
   const [{ default: pg }, { serveStdio }, { createErrorServer }] =
     await Promise.all([
       loadPostgres(),
@@ -168,7 +175,7 @@ async function serveErrors(connectionString: string, canWrite: boolean) {
   serveStdio(() => {
     const server = createErrorServer({
       storage,
-      ...(canWrite ? { writer: "agent" } : {}),
+      ...(canWrite && { writer: "agent" }),
     });
     server.server.onclose = () => void pool.end();
     return server;
@@ -186,7 +193,7 @@ try {
     },
   });
   const [command, ...paths] = positionals;
-  const databaseUrl = process.env["DATABASE_URL"] ?? "";
+  const databaseUrl = process.env.DATABASE_URL ?? "";
   if (values.help === true) {
     console.log(USAGE);
   } else if (command !== "mcp" && command !== "symbols") {

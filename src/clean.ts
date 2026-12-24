@@ -17,7 +17,7 @@ const RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:sk|pk|rk|re|whsec|ghp|gho|npm)_\w{8,}/gu, "<secret>"],
   [/\b(?=[\w-]*\d)(?=[\w-]*[a-z])[\w-]{40,}/giu, "<secret>"],
   [/\b(?:\d{1,3}\.){3}\d{1,3}\b/gu, "<address>"],
-  [/(?<![\w:])(?:[\da-f]{1,4}:){4,7}[\da-f:]*[\da-f]/giu, "<address>"],
+  [/(?<![\w:])(?:[\da-f]{1,4}:){4}[\da-f:]*[\da-f]/giu, "<address>"],
 ];
 
 export function cleanText(text: string): string {
@@ -37,14 +37,12 @@ export function cleanReport(report: Report): Report {
   return {
     ...report,
     message: cleanText(report.message),
-    ...(report.path === undefined ? {} : { path: cleanPath(report.path) }),
-    ...(report.causes === undefined
-      ? {}
-      : {
-          causes: report.causes.map((cause) => ({
-            ...cause,
-            message: cleanText(cause.message),
-          })),
-        }),
+    ...(report.path !== undefined && { path: cleanPath(report.path) }),
+    ...(report.causes !== undefined && {
+      causes: report.causes.map((cause) => ({
+        ...cause,
+        message: cleanText(cause.message),
+      })),
+    }),
   };
 }

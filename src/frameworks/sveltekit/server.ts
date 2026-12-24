@@ -33,7 +33,7 @@ export function createErrorsHandle(
     event.url.pathname === endpoint
       ? getTracker().receive(event.request, {
           address: event.getClientAddress(),
-          ...(getUser === undefined ? {} : { getUser: () => getUser(event) }),
+          ...(getUser !== undefined && { getUser: async () => getUser(event) }),
         })
       : resolve(event);
 }
@@ -61,7 +61,7 @@ export function createHandleError(
 
     getTracker().capture(error, {
       path: event.url.pathname,
-      ...(user === null || user === undefined ? {} : { user }),
+      ...(user != null && { user }),
     });
   };
 }

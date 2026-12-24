@@ -33,11 +33,11 @@ function readFrame(name: string | undefined, location: string): Frame | null {
 
   return {
     file: file.replace(/[?#].*$/u, ""),
-    ...(called === undefined || called === "" || called === "<anonymous>"
-      ? {}
-      : { function: called.slice(0, LIMITS.text) }),
-    ...(first === undefined ? {} : { line: Number(first) }),
-    ...(second === undefined ? {} : { column: Number(second) }),
+    ...(called !== undefined &&
+      called !== "" &&
+      called !== "<anonymous>" && { function: called.slice(0, LIMITS.text) }),
+    ...(first !== undefined && { line: Number(first) }),
+    ...(second !== undefined && { column: Number(second) }),
   };
 }
 
@@ -51,7 +51,12 @@ export function parseStack(stack: string): Array<Frame> {
     const match = CHROMIUM.exec(line) ?? GECKO.exec(line.trim());
     const frame =
       match?.[2] === undefined ? null : readFrame(match[1], match[2]);
-    if (frame !== null && frames.push(frame) === LIMITS.frames) {
+    if (frame === null) {
+      continue;
+    }
+
+    frames.push(frame);
+    if (frames.length === LIMITS.frames) {
       break;
     }
   }
@@ -61,7 +66,12 @@ export function parseStack(stack: string): Array<Frame> {
 
 function describe(error: unknown): Cause {
   if (typeof error === "object" && error !== null && "message" in error) {
-    const { name, message, stack, constructor } = error as Error;
+    const { name, message, stack, constructor } = error as {
+      name?: unknown;
+      message: unknown;
+      stack?: unknown;
+      constructor?: { name?: unknown };
+    };
     const type =
       name === "Error" || typeof name !== "string" ? constructor?.name : name;
     return {
@@ -82,10 +92,9 @@ function describe(error: unknown): Cause {
 
   let message: string;
   try {
-    message =
-      typeof error === "string"
-        ? error
-        : (JSON.stringify(error) ?? String(error));
+    const json: unknown =
+      typeof error === "string" ? error : JSON.stringify(error);
+    message = typeof json === "string" ? json : String(error);
   } catch {
     message = String(error);
   }
@@ -114,5 +123,5 @@ export function describeError(
     causes.push(describe(current));
   }
 
-  return { ...describe(error), ...(causes.length > 0 ? { causes } : {}) };
+  return { ...describe(error), ...(causes.length > 0 && { causes }) };
 }

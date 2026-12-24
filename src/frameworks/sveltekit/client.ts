@@ -11,10 +11,12 @@ export function trackErrors(options: BrowserOptions): {
   return {
     tracker,
     handleError({ kind = "unknown", error }) {
-      if (kind === "unknown") {
-        console.error(error);
-        tracker.capture(error);
+      if (kind !== "unknown") {
+        return;
       }
+
+      console.error(error);
+      tracker.capture(error);
     },
   };
 }

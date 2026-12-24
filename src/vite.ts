@@ -13,7 +13,19 @@ export function privateSourceMaps({
 }: {
   to: string;
   publicDirectory?: string;
-}) {
+}): {
+  name: string;
+  apply: "build";
+  config: () => {
+    environments: { client: { build: { sourcemap: "hidden" } } };
+  };
+  configResolved({ root, build, environments }: ViteConfig): void;
+  closeBundle: {
+    order: "post";
+    sequential: boolean;
+    handler(this: { environment?: { name: string } }): void;
+  };
+} {
   let from = "";
   return {
     name: "nazarbead",
@@ -24,9 +36,7 @@ export function privateSourceMaps({
     configResolved({ root, build, environments }: ViteConfig) {
       from = resolve(
         root,
-        publicDirectory ??
-          environments?.["client"]?.build.outDir ??
-          build.outDir,
+        publicDirectory ?? environments?.client?.build.outDir ?? build.outDir,
       );
       to = resolve(root, to);
     },

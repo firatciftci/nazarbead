@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Tracker } from "./node.ts";
 import { Readable } from "node:stream";
+import type { Tracker } from "./node.ts";
 
 export type ReceiveOptions = {
   endpoint?: string;
@@ -22,8 +22,8 @@ export function createMiddleware(
 
     const address = getAddress?.(request);
     return tracker.receive(request, {
-      ...(address === undefined ? {} : { address }),
-      ...(getUser === undefined ? {} : { getUser: () => getUser(request) }),
+      ...(address !== undefined && { address }),
+      ...(getUser !== undefined && { getUser: async () => getUser(request) }),
     });
   };
 }
@@ -54,21 +54,19 @@ export function createNodeMiddleware(
     const request = new Request(new URL(endpoint, "http://localhost"), {
       method,
       headers,
-      ...(method === "POST"
-        ? {
-            body: Readable.toWeb(incoming) as ReadableStream<Uint8Array>,
-            duplex: "half",
-          }
-        : {}),
-    } as RequestInit);
+      ...(method === "POST" && {
+        body: Readable.toWeb(incoming) as ReadableStream<Uint8Array>,
+        duplex: "half",
+      }),
+    });
     const address =
       options.getAddress?.(request) ?? incoming.socket.remoteAddress;
     void tracker
       .receive(request, {
-        ...(address === undefined ? {} : { address }),
-        ...(options.getUser === undefined
-          ? {}
-          : { getUser: async () => options.getUser?.(request) }),
+        ...(address !== undefined && { address }),
+        ...(options.getUser !== undefined && {
+          getUser: async () => options.getUser?.(request),
+        }),
       })
       .then(({ status }) => {
         outgoing.writeHead(status).end();

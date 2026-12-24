@@ -1,3 +1,6 @@
+import { createHmac } from "node:crypto";
+import { release, type } from "node:os";
+import process from "node:process";
 import type { Cause, Platform, Report } from "./report.ts";
 import type {
   Batch,
@@ -6,8 +9,6 @@ import type {
   StoredReport,
   SymbolFormat,
 } from "./storage.ts";
-import { createHmac } from "node:crypto";
-import { release, type } from "node:os";
 import { cleanReport } from "./clean.ts";
 import { getCulprit, getFingerprint, normalizeMessage } from "./group.ts";
 import { LIMITS, readReport } from "./report.ts";
@@ -62,7 +63,7 @@ export type Tracker = {
   exitOnCrash: () => void;
 };
 
-function logLost(error: unknown, waiting: Array<Waiting>) {
+function logLost(error: unknown, waiting: Array<Waiting>): void {
   const { type: name, message } = describeError(error);
   const reports = new Map<string, number>();
   for (const { report } of waiting) {
@@ -91,7 +92,7 @@ async function readBody(request: Request): Promise<string | null> {
   const decoder = new TextDecoder();
   let body = "";
   let size = 0;
-  for await (const chunk of request.body as unknown as AsyncIterable<Uint8Array>) {
+  for await (const chunk of request.body as AsyncIterable<Uint8Array>) {
     size += chunk.byteLength;
     if (size > LIMITS.body) {
       return null;
@@ -110,6 +111,29 @@ function shrink(report: StoredReport): StoredReport {
 
   const { causes: _, ...rest } = report;
   return { ...rest, stack: report.stack.slice(0, 20) };
+}
+
+function createIssue(
+  report: Report,
+  fingerprint: string,
+  isOutdated: boolean,
+): Batch["issues"][number] {
+  return {
+    app: report.app,
+    fingerprint,
+    platform: report.platform,
+    type: report.type,
+    message: report.message,
+    normalizedMessage: normalizeMessage(report.message),
+    culprit: getCulprit(report),
+    version: report.version,
+    isOutdated,
+    count: 0,
+    firstAt: report.at,
+    lastAt: report.at,
+    visitors: [],
+    examples: [],
+  };
 }
 
 export function createTracker({
@@ -137,17 +161,17 @@ export function createTracker({
   let maintainedAt = 0;
   let isRegistered = false;
 
-  function drop(reason: string) {
+  function drop(reason: string): void {
     dropped.set(reason, (dropped.get(reason) ?? 0) + 1);
     schedule();
   }
 
-  function schedule() {
+  function schedule(): void {
     timer ??= setTimeout(() => void flush(), FLUSH_DELAY);
     timer.unref();
   }
 
-  function add(entry: Waiting) {
+  function add(entry: Waiting): void {
     if (waiting.length >= MAX_WAITING) {
       drop("queue full");
       return;
@@ -191,8 +215,25 @@ export function createTracker({
     ]);
     return {
       ...entry,
-      report: { ...report, ...error, ...(causes.length > 0 ? { causes } : {}) },
+      report: { ...report, ...error, ...(causes.length > 0 && { causes }) },
     };
+  }
+
+  function addVisitor(
+    { fingerprint, visitors }: Batch["issues"][number],
+    visitor: string | undefined,
+  ): void {
+    if (visitor === undefined || visitors.length >= 1000) {
+      return;
+    }
+
+    const hash = createHmac("sha256", secret)
+      .update(`${fingerprint}\n${visitor}`)
+      .digest("base64url")
+      .slice(0, 22);
+    if (!visitors.includes(hash)) {
+      visitors.push(hash);
+    }
   }
 
   function group(entries: Array<Waiting>): Batch["issues"] {
@@ -200,49 +241,24 @@ export function createTracker({
     for (const { report, user, visitor, isOwnVersion } of entries) {
       const isOutdated =
         report.platform === "browser" && report.app === app && !isOwnVersion;
-      const normalizedMessage = normalizeMessage(report.message);
       const fingerprint = getFingerprint(report);
       const key = `${fingerprint} ${isOutdated} ${report.version}`;
       let issue = issues.get(key);
       if (issue === undefined) {
-        issue = {
-          app: report.app,
-          fingerprint,
-          platform: report.platform,
-          type: report.type,
-          message: report.message,
-          normalizedMessage,
-          culprit: getCulprit(report),
-          version: report.version,
-          isOutdated,
-          count: 0,
-          firstAt: report.at,
-          lastAt: report.at,
-          visitors: [],
-          examples: [],
-        };
+        issue = createIssue(report, fingerprint, isOutdated);
         issues.set(key, issue);
       }
 
       issue.count += report.count;
       issue.firstAt = report.at < issue.firstAt ? report.at : issue.firstAt;
       issue.lastAt = report.at > issue.lastAt ? report.at : issue.lastAt;
-      if (visitor !== undefined && issue.visitors.length < 1000) {
-        const hash = createHmac("sha256", secret)
-          .update(`${fingerprint}\n${visitor}`)
-          .digest("base64url")
-          .slice(0, 22);
-        if (!issue.visitors.includes(hash)) {
-          issue.visitors.push(hash);
-        }
-      }
-
+      addVisitor(issue, visitor);
       if (issue.examples.length < EXAMPLES_PER_BATCH) {
         issue.examples.push(
           shrink({
             ...report,
-            ...(user === undefined ? {} : { user }),
-            ...(isOutdated ? { outdated: true } : {}),
+            ...(user !== undefined && { user }),
+            ...(isOutdated && { outdated: true }),
           }),
         );
       }
@@ -251,7 +267,7 @@ export function createTracker({
     return [...issues.values()];
   }
 
-  async function save() {
+  async function save(): Promise<void> {
     const entries = waiting;
     const losses = [...dropped];
     waiting = [];
@@ -263,7 +279,9 @@ export function createTracker({
       }
 
       if (entries.length > 0 || losses.length > 0) {
-        const translated = await Promise.all(entries.map(translate));
+        const translated = await Promise.all(
+          entries.map(async (entry) => translate(entry)),
+        );
         const saved = await storage.save({
           issues: group(translated),
           dropped: losses.map(([reason, count]) => ({ app, reason, count })),
@@ -308,7 +326,7 @@ export function createTracker({
     }
   }
 
-  function capture(error: unknown, details: CaptureDetails = {}) {
+  function capture(error: unknown, details: CaptureDetails = {}): void {
     try {
       if (typeof error === "object" && error !== null) {
         if (seen.has(error)) {
@@ -332,10 +350,10 @@ export function createTracker({
           ...rest,
         }),
         isOwnVersion: true,
-        ...(user === undefined ? {} : { user }),
+        ...(user !== undefined && { user }),
       });
-    } catch (problem) {
-      logLost(problem, []);
+    } catch (error_) {
+      logLost(error_, []);
     }
   }
 
@@ -388,13 +406,12 @@ export function createTracker({
       add({
         report: cleanReport({
           ...accepted,
-          ...(accepted.system !== undefined || agent === undefined
-            ? {}
-            : { system: agent }),
+          ...(accepted.system === undefined &&
+            agent !== undefined && { system: agent }),
         }),
         isOwnVersion: accepted.app === app && accepted.version === version,
-        ...(user === null || user === undefined ? {} : { user }),
-        ...(address === undefined ? {} : { visitor: address }),
+        ...(user != null && { user }),
+        ...(address !== undefined && { visitor: address }),
       });
       return new Response(null, { status: 204 });
     },

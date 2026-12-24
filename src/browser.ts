@@ -44,12 +44,14 @@ export function createReporter({
   const sent = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  async function flush() {
+  async function flush(): Promise<void> {
     clearTimeout(timer);
     timer = undefined;
     const reports = [...waiting.values()];
     waiting.clear();
-    await Promise.all(reports.map((report) => send(report).catch(() => {})));
+    await Promise.all(
+      reports.map(async (report) => send(report).catch(() => {})),
+    );
   }
 
   return {
@@ -96,17 +98,15 @@ export function createReporter({
           ...described,
           at: new Date().toISOString(),
           count: 1,
-          ...(system === undefined ? {} : { system }),
-          ...(path === undefined ? {} : { path: cleanPath(path) }),
-          ...(details.group === undefined ? {} : { group: details.group }),
+          ...(system !== undefined && { system }),
+          ...(path !== undefined && { path: cleanPath(path) }),
+          ...(details.group !== undefined && { group: details.group }),
         });
         timer ??= setTimeout(
           () => void flush(),
           isRepeat ? SEND_DELAY * 30 : SEND_DELAY,
         );
-      } catch {
-        return;
-      }
+      } catch {}
     },
   };
 }

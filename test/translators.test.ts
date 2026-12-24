@@ -1,6 +1,6 @@
+import type { AddressInfo } from "node:net";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { test } from "node:test";
 import type { Report } from "../src/index.ts";
@@ -95,7 +95,7 @@ test("a Worker reports its error and still fails", async (context) => {
       getVersion: (env: { version: string }) => env.version,
     },
   );
-  const call = worker.fetch as unknown as (
+  const call = worker.fetch.bind(worker) as (
     request: Request,
     env: object,
     context: object,

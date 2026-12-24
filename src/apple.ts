@@ -2,10 +2,10 @@ import type { Frame } from "./report.ts";
 import { sourcePath } from "./paths.ts";
 
 /**
- * Functions and lines of one binary, by offset into its text segment.
- * `nodes` holds four numbers per place: name, file + 1, line, and the place it was inlined into + 1.
- * `ranges` holds two numbers per range: the distance from the previous start, and the place + 1.
- */
+Functions and lines of one binary, by offset into its text segment.
+`nodes` holds four numbers per place: name, file + 1, line, and the place it was inlined into + 1.
+`ranges` holds two numbers per range: the distance from the previous start, and the place + 1.
+*/
 export type AppleTable = {
   uuid: string;
   names: Array<string>;
@@ -64,7 +64,9 @@ function getPlaces(
   const levels = [{ name, rows, call: undefined as Row | undefined }];
   const active = inlined
     .filter((entry) => entry.start <= start && start < entry.end)
-    .sort((left, right) => right.end - right.start - (left.end - left.start));
+    .toSorted(
+      (left, right) => right.end - right.start - (left.end - left.start),
+    );
   for (const entry of active) {
     const call = entry.rows.findIndex(
       (row) => row.start === entry.start && row.end === entry.end,
@@ -81,20 +83,22 @@ function getPlaces(
     const inner = levels[index + 1];
     const row = inner === undefined ? findRow(level.rows, start) : inner.call;
     const isKnown = row !== undefined && row.file !== null && row.line > 0;
-    if (isKnown || index === 0 || level.name.startsWith(FAILURE)) {
-      const near = isKnown
-        ? row
-        : index === 0
-          ? (rows.findLast(
-              (entry) => entry.file !== null && entry.start <= start,
-            ) ?? rows.find(({ file }) => file !== null))
-          : undefined;
-      places.push({
-        name: level.name,
-        file: near?.file ?? null,
-        line: isKnown ? row.line : 0,
-      });
+    if (!isKnown && index !== 0 && !level.name.startsWith(FAILURE)) {
+      continue;
     }
+
+    const near = isKnown
+      ? row
+      : index === 0
+        ? (rows.findLast(
+            (entry) => entry.file !== null && entry.start <= start,
+          ) ?? rows.find(({ file }) => file !== null))
+        : undefined;
+    places.push({
+      name: level.name,
+      file: near?.file ?? null,
+      line: isKnown ? row.line : 0,
+    });
   }
 
   return places;
@@ -125,20 +129,23 @@ export async function readAppleSymbols(
       return known;
     }
 
-    const index = table?.[kind].push(value) ?? 1;
-    indexes[kind].set(value, index - 1);
-    return index - 1;
+    const index = table?.[kind].length ?? 0;
+    table?.[kind].push(value);
+    indexes[kind].set(value, index);
+    return index;
   }
 
-  function addRange(start: number, node: number) {
-    if (node !== lastNode) {
-      table?.ranges.push(start - last, node);
-      last = start;
-      lastNode = node;
+  function addRange(start: number, node: number): void {
+    if (node === lastNode) {
+      return;
     }
+
+    table?.ranges.push(start - last, node);
+    last = start;
+    lastNode = node;
   }
 
-  function finish() {
+  function finish(): void {
     if (symbol === undefined || table === undefined) {
       return;
     }
@@ -150,9 +157,10 @@ export async function readAppleSymbols(
       edges.add(range.end);
     }
 
-    for (const edge of [...edges]
+    const steps = [...edges]
       .filter((value) => value >= start && value < end)
-      .sort((left, right) => left - right)) {
+      .toSorted((left, right) => left - right);
+    for (const edge of steps) {
       let node = 0;
       for (const place of getPlaces(edge, name, rows, inlined)) {
         const values = [
@@ -162,7 +170,12 @@ export async function readAppleSymbols(
           node,
         ];
         const key = values.join(",");
-        node = indexes.nodes.get(key) ?? table.nodes.push(...values) / 4;
+        const known = indexes.nodes.get(key);
+        if (known === undefined) {
+          table.nodes.push(...values);
+        }
+
+        node = known ?? table.nodes.length / 4;
         indexes.nodes.set(key, node);
       }
 
@@ -281,7 +294,7 @@ export function findAppleFrames(
     frames.push({
       file: path?.replace(/^\//u, "") ?? frame.file,
       function: called.slice(0, 300),
-      ...(line === 0 ? {} : { line }),
+      ...(line !== 0 && { line }),
       own:
         !called.startsWith(FAILURE) &&
         path?.startsWith("/") !== true &&

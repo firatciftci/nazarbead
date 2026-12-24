@@ -22,55 +22,61 @@ function text(value: unknown): string | undefined {
 }
 
 function list(value: unknown): Array<Fields> {
-  const values = Array.isArray(value) ? value : fields(value)["values"];
-  return Array.isArray(values) ? values.map(fields) : [];
+  const values = Array.isArray(value) ? value : fields(value).values;
+  return Array.isArray(values) ? values.map((entry) => fields(entry)) : [];
 }
 
 function readFrame(frame: Fields): Frame {
-  const name = text(frame["function"]);
-  const line = frame["lineno"];
-  const column = frame["colno"];
+  const name = text(frame.function);
+  const line = frame.lineno;
+  const column = frame.colno;
   return {
     file:
-      text(frame["filename"]) ??
-      text(frame["module"]) ??
-      text(frame["package"]) ??
+      text(frame.filename) ??
+      text(frame.module) ??
+      text(frame.package) ??
       "unknown",
-    ...(name === undefined || name === "?" ? {} : { function: name }),
-    ...(typeof line === "number" ? { line } : {}),
-    ...(typeof column === "number" ? { column } : {}),
-    own: frame["in_app"] === true,
+    ...(name !== undefined && name !== "?" && { function: name }),
+    ...(typeof line === "number" && { line }),
+    ...(typeof column === "number" && { column }),
+    own: frame.in_app === true,
   };
 }
 
 function readException(exception: Fields): Cause {
-  const frames = fields(exception["stacktrace"])["frames"];
+  const frames = fields(exception.stacktrace).frames;
   return {
-    type: text(exception["type"]) ?? "Error",
-    message: text(exception["value"]) ?? "",
+    type: text(exception.type) ?? "Error",
+    message: text(exception.value) ?? "",
     stack: Array.isArray(frames)
-      ? frames.slice(-LIMITS.frames).toReversed().map(fields).map(readFrame)
+      ? frames
+          .slice(-LIMITS.frames)
+          .toReversed()
+          .map((frame) => readFrame(fields(frame)))
       : [],
   };
 }
 
 function getPlatform(event: Fields): Platform {
-  const sdk = text(fields(event["sdk"])["name"]) ?? "";
+  const sdk = text(fields(event.sdk).name) ?? "";
   return /browser|react(?!-native)|vue|svelte|solid|angular/u.test(sdk) &&
-    event["platform"] === "javascript"
+    event.platform === "javascript"
     ? "browser"
     : "other";
 }
 
 function getSystem(event: Fields): string | undefined {
-  const contexts = fields(event["contexts"]);
-  const parts = ["browser", "os", "runtime", "device"].flatMap((key) => {
+  const contexts = fields(event.contexts);
+  const parts: Array<string> = [];
+  for (const key of ["browser", "os", "runtime", "device"]) {
     const context = fields(contexts[key]);
-    const name = text(context["name"]) ?? text(context["model"]);
-    return name === undefined
-      ? []
-      : [[name, text(context["version"])].filter(Boolean).join(" ")];
-  });
+    const name = text(context.name) ?? text(context.model);
+    const version = text(context.version);
+    if (name !== undefined) {
+      parts.push(version === undefined ? name : `${name} ${version}`);
+    }
+  }
+
   return parts.length === 0 ? undefined : parts.join(", ");
 }
 
@@ -78,34 +84,35 @@ export function translateSentryEvent(
   event: Fields,
   app: string,
 ): Report | null {
-  const exceptions = list(event["exception"]).map(readException).toReversed();
+  const exceptions = list(event.exception)
+    .map((exception) => readException(exception))
+    .toReversed();
   const [main, ...causes] = exceptions;
-  const message =
-    text(event["message"]) ?? text(fields(event["logentry"])["formatted"]);
+  const message = text(event.message) ?? text(fields(event.logentry).formatted);
   if (main === undefined && message === undefined) {
     return null;
   }
 
-  const url = text(fields(event["request"])["url"]);
+  const url = text(fields(event.request).url);
   const path =
     url !== undefined && URL.canParse(url)
       ? new URL(url).pathname
-      : text(event["transaction"]);
+      : text(event.transaction);
   const system = getSystem(event);
-  const at = event["timestamp"];
+  const at = event.timestamp;
   return {
     format: 1,
     app,
     platform: getPlatform(event),
-    version: text(event["release"])?.slice(0, 64) ?? "unknown",
+    version: text(event.release)?.slice(0, 64) ?? "unknown",
     ...(main ?? { type: "Message", message: message ?? "", stack: [] }),
     at: new Date(
       typeof at === "number" ? at * 1000 : (text(at) ?? Date.now()),
     ).toISOString(),
     count: 1,
-    ...(causes.length === 0 ? {} : { causes: causes.slice(0, LIMITS.causes) }),
-    ...(path === undefined ? {} : { path }),
-    ...(system === undefined ? {} : { system }),
+    ...(causes.length > 0 && { causes: causes.slice(0, LIMITS.causes) }),
+    ...(path !== undefined && { path }),
+    ...(system !== undefined && { system }),
   };
 }
 
@@ -119,7 +126,7 @@ export function readSentryEnvelope(body: string): Array<Fields> {
       continue;
     }
 
-    if (fields(JSON.parse(header))["type"] === "event") {
+    if (fields(JSON.parse(header)).type === "event") {
       events.push(fields(JSON.parse(lines[index + 1] ?? "{}")));
     }
   }
@@ -131,18 +138,13 @@ async function readBody(request: Request): Promise<string> {
   const encoding = request.headers.get("content-encoding");
   const stream =
     encoding === "gzip" || encoding === "deflate"
-      ? request.body?.pipeThrough(
-          new DecompressionStream(encoding) as ReadableWritablePair<
-            Uint8Array,
-            Uint8Array
-          >,
-        )
+      ? request.body?.pipeThrough(new DecompressionStream(encoding))
       : request.body;
   const decoder = new TextDecoder();
   let body = "";
   let size = 0;
-  for await (const chunk of (stream ??
-    []) as unknown as AsyncIterable<Uint8Array>) {
+  const chunks = (stream ?? []) as AsyncIterable<Uint8Array>;
+  for await (const chunk of chunks) {
     size += chunk.byteLength;
     if (size > MAX_BODY) {
       throw new Error("Too large");
@@ -201,7 +203,7 @@ export function createSentryMiddleware(
           delete report.causes;
         }
 
-        const user = fields(event["user"])["id"];
+        const user = fields(event.user).id;
         const response = await tracker.receive(
           new Request(request.url, {
             method: "POST",
@@ -209,7 +211,7 @@ export function createSentryMiddleware(
             headers: { "user-agent": request.headers.get("user-agent") ?? "" },
           }),
           {
-            ...(address === undefined ? {} : { address }),
+            ...(address !== undefined && { address }),
             getUser: async () =>
               typeof user === "string" || typeof user === "number"
                 ? String(user)

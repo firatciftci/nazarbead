@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
+import process from "node:process";
 import { rolldown } from "rolldown";
 
 process.chdir(new URL("..", import.meta.url).pathname);

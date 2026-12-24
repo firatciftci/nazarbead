@@ -1,8 +1,8 @@
+import { JSDOM } from "jsdom";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, test } from "node:test";
-import { JSDOM } from "jsdom";
 import type { CaptureTarget } from "../../src/browser.ts";
 
 const { window } = new JSDOM("<!doctype html><body></body>", {
@@ -10,7 +10,7 @@ const { window } = new JSDOM("<!doctype html><body></body>", {
   url: "https://shop.example/cart?x=1",
 });
 for (const name of Object.getOwnPropertyNames(window)) {
-  if (!(name in globalThis)) {
+  if (!Object.hasOwn(globalThis, name)) {
     Object.defineProperty(globalThis, name, {
       value: window[name as never],
       configurable: true,
@@ -38,10 +38,13 @@ function createTarget() {
 }
 
 function createRoot() {
-  return document.body.appendChild(document.createElement("div"));
+  const root = document.createElement("div");
+  document.body.append(root);
+  return root;
 }
 
-const wait = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = async (ms = 20) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 test("React: root options and the boundary", async () => {
   const { createElement } = await import("react");
@@ -208,7 +211,7 @@ test("the browser tracker sends once per error and gives up after ten", async ()
   const bodies: Array<{ count: number; path: string; message: string }> = [];
   Object.assign(globalThis, {
     fetch: async (_url: string, { body }: { body: string }) => {
-      bodies.push(JSON.parse(body));
+      bodies.push(JSON.parse(body) as (typeof bodies)[number]);
       return new Response();
     },
   });

@@ -37,7 +37,7 @@ export function startReactNativeTracker({
 }: ReactNativeOptions): CaptureTarget {
   let saving: Promise<unknown> = Promise.resolve();
 
-  async function post(report: Report) {
+  async function post(report: Report): Promise<void> {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -48,7 +48,7 @@ export function startReactNativeTracker({
     }
   }
 
-  function updateSaved(
+  async function updateSaved(
     update: (saved: Array<Report>) => Array<Report>,
   ): Promise<unknown> {
     saving = saving
@@ -81,7 +81,7 @@ export function startReactNativeTracker({
 
   void updateSaved((saved) => {
     for (const report of saved) {
-      void post(report).catch(() =>
+      void post(report).catch(async () =>
         updateSaved((current) => [...current, report]),
       );
     }

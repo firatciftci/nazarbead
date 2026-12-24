@@ -1,7 +1,7 @@
 import { cpSync, existsSync, globSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-export function findMaps(directory: string): Array<string> {
+function findMaps(directory: string): Array<string> {
   return existsSync(directory)
     ? globSync("**/*.map{,.br,.gz}", { cwd: directory })
     : [];

@@ -1,3 +1,4 @@
+import type { Buffer } from "node:buffer";
 import type { Frame } from "./report.ts";
 
 type Entry = { place: string; line?: number; isMoving: boolean };
@@ -102,7 +103,7 @@ function readClass(index: R8Index, target: string): ClassBlock | undefined {
       method = renamed;
       entry = {
         place: name.includes(".") ? name : `${found.name}.${name}`,
-        ...(start === undefined ? {} : { line: Number(start) }),
+        ...(start !== undefined && { line: Number(start) }),
         isMoving:
           end !== undefined &&
           Number(end) - Number(start) === bounds.last - bounds.first,
@@ -171,7 +172,8 @@ function getFile(index: R8Index, name: string): string {
   }
 
   const folder = name.slice(0, name.lastIndexOf(".") + 1);
-  for (const neighbor of folder === "" ? [] : index.renamed.keys()) {
+  const neighbors = folder === "" ? [] : index.renamed.keys();
+  for (const neighbor of neighbors) {
     const file = neighbor.startsWith(folder)
       ? readSourceFile(index, neighbor)
       : undefined;
@@ -183,7 +185,7 @@ function getFile(index: R8Index, name: string): string {
   return `${simple}.java`;
 }
 
-export function translateType(index: R8Index, type: string): string {
+function translateType(index: R8Index, type: string): string {
   return index.classes.get(type)?.name ?? type;
 }
 
@@ -212,7 +214,7 @@ export function translateR8(
     const method = frame.function.slice(split + 1);
     const ranges = block.methods.get(method) ?? [];
     let line = frame.line ?? 0;
-    const find = () =>
+    const find = (): Range | undefined =>
       ranges.find(
         ({ first, last }) =>
           first <= line && line <= last && last !== UNBOUNDED,
@@ -255,9 +257,7 @@ export function translateR8(
         frames.push({
           file: getFile(index, name),
           function: entry.place,
-          ...(original === undefined || original === 0
-            ? {}
-            : { line: original }),
+          ...(original !== undefined && original !== 0 && { line: original }),
           own: !LIBRARY.test(`${name}.`),
         });
       }
@@ -268,9 +268,9 @@ export function translateR8(
 }
 
 /**
- * Android leaves an exception's own constructors out of its stack unless R8 inlined them.
- * They name the exception even when R8 merged its class into another one.
- */
+Android leaves an exception's own constructors out of its stack unless R8 inlined them.
+They name the exception even when R8 merged its class into another one.
+*/
 export function translateR8Error(
   index: R8Index,
   type: string,

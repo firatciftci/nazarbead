@@ -1,3 +1,4 @@
+import type { AddressInfo } from "node:net";
 import assert from "node:assert/strict";
 import {
   existsSync,
@@ -7,7 +8,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";

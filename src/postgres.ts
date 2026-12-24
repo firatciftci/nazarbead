@@ -263,12 +263,10 @@ export type PostgresStorage = Storage & {
   saveSymbols: (file: SymbolFile) => Promise<void>;
 };
 
-function days(alias: string) {
-  return `array(
+const DAYS = `array(
     select coalesce(d.count, 0)::float8 from generate_series(${TODAY} - 13, ${TODAY}, '1 day') as span(day)
-    left join nazarbead.daily_counts d on d.issue_id = ${alias}.id and d.day = span.day::date order by span.day
-  ) as days, (select count(*)::int from nazarbead.visitors v where v.issue_id = ${alias}.id) as people`;
-}
+    left join nazarbead.daily_counts d on d.issue_id = i.id and d.day = span.day::date order by span.day
+  ) as days, (select count(*)::int from nazarbead.visitors v where v.issue_id = i.id) as people`;
 
 export function createPostgresStorage(client: PostgresClient): PostgresStorage {
   async function rows<T>(
@@ -279,7 +277,10 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
     return result.rows as Array<T>;
   }
 
-  async function countField(id: string, field: string) {
+  async function countField(
+    id: string,
+    field: string,
+  ): Promise<Array<{ name: string; count: number }>> {
     return rows<{ name: string; count: number }>(
       `select report->>$2 as name, count(*)::int as count from nazarbead.examples
         where issue_id = $1 and report ? $2 group by 1 order by 2 desc, 1 limit 10`,
@@ -342,7 +343,7 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
       limit = 50,
     } = {}) {
       return rows<ListedIssue>(
-        `select ${ISSUE_COLUMNS}, ${days("i")} from nazarbead.issues i
+        `select ${ISSUE_COLUMNS}, ${DAYS} from nazarbead.issues i
           where ($1::text is null or i.app = $1) and ($2::text is null or i.state = $2)
             and ($3::text is null or strpos(lower(concat_ws(' ', i.type, i.message, i.culprit)), lower($3)) > 0)
             and ($4::timestamptz is null or (date_trunc('milliseconds', i.last_at), i.id) < ($4, $5::bigint))
@@ -373,7 +374,7 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
     },
     async get(id) {
       const [issue] = await rows<ListedIssue>(
-        `select ${ISSUE_COLUMNS}, ${days("i")} from nazarbead.issues i where i.id = $1`,
+        `select ${ISSUE_COLUMNS}, ${DAYS} from nazarbead.issues i where i.id = $1`,
         [id],
       );
       if (issue === undefined) {

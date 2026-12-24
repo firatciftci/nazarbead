@@ -1,8 +1,9 @@
+import process from "node:process";
 import pg from "pg";
 import { createPostgresStorage } from "../src/postgres.ts";
 
 const server =
-  process.env["NAZARBEAD_TEST_SERVER"] ??
+  process.env.NAZARBEAD_TEST_SERVER ??
   "postgres://postgres@localhost:5432/postgres";
 
 export async function openTestDatabase() {

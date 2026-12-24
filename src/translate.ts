@@ -1,3 +1,4 @@
+import { Worker } from "node:worker_threads";
 import type {
   SymbolKey,
   Translated,
@@ -5,7 +6,6 @@ import type {
   WorkerRequest,
   WorkerResponse,
 } from "./translate-worker.ts";
-import { Worker } from "node:worker_threads";
 import { WORKER_SOURCE } from "./translate-worker.generated.ts";
 
 const IDLE = 60_000;
@@ -24,7 +24,7 @@ export function createTranslator(
   let idle: NodeJS.Timeout | undefined;
   let nextId = 0;
 
-  async function close() {
+  async function close(): Promise<void> {
     clearTimeout(idle);
     const closing = worker;
     worker = null;

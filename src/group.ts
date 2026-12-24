@@ -1,16 +1,16 @@
-import type { Frame, Report } from "./report.ts";
 import { createHash } from "node:crypto";
+import type { Frame, Report } from "./report.ts";
 
 export const GROUPING_VERSION = 1;
 const FRAMES = 5;
 
 export function normalizeMessage(message: string): string {
   return message
-    .replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/giu, "<id>")
-    .replace(/"[^"\n]*"|'[^'\n]*'|`[^`\n]*`|“[^”\n]*”/gu, "<value>")
-    .replace(/\b0x[\da-f]+\b/giu, "<number>")
-    .replace(/\d+(?:[.,]\d+)*/gu, "<number>")
-    .replace(/\s+/gu, " ")
+    .replaceAll(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/giu, "<id>")
+    .replaceAll(/"[^"\n]*"|'[^'\n]*'|`[^`\n]*`|“[^”\n]*”/gu, "<value>")
+    .replaceAll(/\b0x[\da-f]+\b/giu, "<number>")
+    .replaceAll(/\d+(?:[.,]\d+)*/gu, "<number>")
+    .replaceAll(/\s+/gu, " ")
     .trim()
     .slice(0, 300);
 }
@@ -25,7 +25,8 @@ function isUnstable({ file, function: called }: Frame): boolean {
 
 function describeUnstable(stack: Array<Frame>): Array<string> {
   const steps: Array<string> = [];
-  for (const frame of stack.slice(0, FRAMES * 2)) {
+  const nearest = stack.slice(0, FRAMES * 2);
+  for (const frame of nearest) {
     const step = !isUnstable(frame)
       ? `${frame.file}|${frame.function ?? ""}`
       : /\+\d+$/u.test(frame.function ?? "")
