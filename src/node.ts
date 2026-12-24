@@ -1,5 +1,11 @@
 import type { Cause, Platform, Report } from "./report.ts";
-import type { Batch, SavedIssue, Storage, StoredReport, SymbolFormat } from "./storage.ts";
+import type {
+  Batch,
+  SavedIssue,
+  Storage,
+  StoredReport,
+  SymbolFormat,
+} from "./storage.ts";
 import { createHmac } from "node:crypto";
 import { release, type } from "node:os";
 import { cleanReport } from "./clean.ts";
@@ -23,7 +29,12 @@ const SYMBOL_FORMATS: Partial<Record<Platform, SymbolFormat>> = {
   "react-native": "source-map",
 };
 
-type Waiting = { report: Report; visitor?: string; user?: string; isOwnVersion: boolean };
+type Waiting = {
+  report: Report;
+  visitor?: string;
+  user?: string;
+  isOwnVersion: boolean;
+};
 
 export type TrackerOptions = {
   app: string;
@@ -41,7 +52,10 @@ export type Tracker = {
   capture: (error: unknown, details?: CaptureDetails) => void;
   receive: (
     request: Request,
-    context?: { address?: string; getUser?: () => Promise<string | null | undefined> },
+    context?: {
+      address?: string;
+      getUser?: () => Promise<string | null | undefined>;
+    },
   ) => Promise<Response>;
   flush: () => Promise<void>;
   close: () => Promise<void>;
@@ -67,7 +81,10 @@ function logLost(error: unknown, waiting: Array<Waiting>) {
 }
 
 async function readBody(request: Request): Promise<string | null> {
-  if (Number(request.headers.get("content-length") ?? 0) > LIMITS.body || request.body === null) {
+  if (
+    Number(request.headers.get("content-length") ?? 0) > LIMITS.body ||
+    request.body === null
+  ) {
     return null;
   }
 
@@ -105,8 +122,9 @@ export function createTracker({
   onSaved,
 }: TrackerOptions): Tracker {
   const apps = new Set([app, ...acceptedApps]);
-  const translator = createTranslator(async ({ app: owner, format, build }) =>
-    (await storage.loadSymbols?.(owner, format, build)) ?? null,
+  const translator = createTranslator(
+    async ({ app: owner, format, build }) =>
+      (await storage.loadSymbols?.(owner, format, build)) ?? null,
   );
   const seen = new WeakSet<object>();
   const dropped = new Map<string, number>();
@@ -149,14 +167,25 @@ export function createTracker({
     const options = {
       isBrowser: report.platform === "browser",
       mapsDirectory: mapsDirectory ?? null,
-      symbols: format === undefined ? null : { app: report.app, version: report.version, format },
+      symbols:
+        format === undefined
+          ? null
+          : { app: report.app, version: report.version, format },
     };
     const [error, causes] = await Promise.all([
-      translator.translate({ ...options, type: report.type, stack: report.stack }),
+      translator.translate({
+        ...options,
+        type: report.type,
+        stack: report.stack,
+      }),
       Promise.all(
         (report.causes ?? []).map(async (cause): Promise<Cause> => ({
           ...cause,
-          ...(await translator.translate({ ...options, type: cause.type, stack: cause.stack })),
+          ...(await translator.translate({
+            ...options,
+            type: cause.type,
+            stack: cause.stack,
+          })),
         })),
       ),
     ]);
@@ -169,7 +198,8 @@ export function createTracker({
   function group(entries: Array<Waiting>): Batch["issues"] {
     const issues = new Map<string, Batch["issues"][number]>();
     for (const { report, user, visitor, isOwnVersion } of entries) {
-      const isOutdated = report.platform === "browser" && report.app === app && !isOwnVersion;
+      const isOutdated =
+        report.platform === "browser" && report.app === app && !isOwnVersion;
       const normalizedMessage = normalizeMessage(report.message);
       const fingerprint = getFingerprint(report);
       const key = `${fingerprint} ${isOutdated} ${report.version}`;
@@ -255,7 +285,10 @@ export function createTracker({
       }
 
       if (entries.length > 0) {
-        dropped.set("not saved", (dropped.get("not saved") ?? 0) + entries.length);
+        dropped.set(
+          "not saved",
+          (dropped.get("not saved") ?? 0) + entries.length,
+        );
       }
     }
   }
@@ -341,7 +374,11 @@ export function createTracker({
       const accepted = await readBody(request)
         .then((body) => (body === null ? null : readReport(JSON.parse(body))))
         .catch(() => null);
-      if (accepted === null || accepted.platform === "node" || !apps.has(accepted.app)) {
+      if (
+        accepted === null ||
+        accepted.platform === "node" ||
+        !apps.has(accepted.app)
+      ) {
         drop("not a valid report");
         return new Response(null, { status: 400 });
       }
@@ -351,7 +388,9 @@ export function createTracker({
       add({
         report: cleanReport({
           ...accepted,
-          ...(accepted.system !== undefined || agent === undefined ? {} : { system: agent }),
+          ...(accepted.system !== undefined || agent === undefined
+            ? {}
+            : { system: agent }),
         }),
         isOwnVersion: accepted.app === app && accepted.version === version,
         ...(user === null || user === undefined ? {} : { user }),

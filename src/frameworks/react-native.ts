@@ -9,7 +9,10 @@ const FATAL_WAIT = 2000;
 type Handler = (error: unknown, isFatal?: boolean) => void;
 
 type NativeGlobals = {
-  ErrorUtils?: { getGlobalHandler: () => Handler; setGlobalHandler: (handler: Handler) => void };
+  ErrorUtils?: {
+    getGlobalHandler: () => Handler;
+    setGlobalHandler: (handler: Handler) => void;
+  };
   HermesInternal?: {
     enablePromiseRejectionTracker?: (options: {
       allRejections: boolean;
@@ -45,11 +48,18 @@ export function startReactNativeTracker({
     }
   }
 
-  function updateSaved(update: (saved: Array<Report>) => Array<Report>): Promise<unknown> {
+  function updateSaved(
+    update: (saved: Array<Report>) => Array<Report>,
+  ): Promise<unknown> {
     saving = saving
       .then(async () => {
-        const saved = JSON.parse((await storage?.getItem(SAVED_KEY)) ?? "[]") as Array<Report>;
-        await storage?.setItem(SAVED_KEY, JSON.stringify(update(saved).slice(-MAX_SAVED)));
+        const saved = JSON.parse(
+          (await storage?.getItem(SAVED_KEY)) ?? "[]",
+        ) as Array<Report>;
+        await storage?.setItem(
+          SAVED_KEY,
+          JSON.stringify(update(saved).slice(-MAX_SAVED)),
+        );
       })
       .catch(() => {});
     return saving;
@@ -61,13 +71,19 @@ export function startReactNativeTracker({
     async send(report) {
       await updateSaved((saved) => [...saved, report]);
       await post(report);
-      await updateSaved((saved) => saved.filter(({ at, type }) => at !== report.at || type !== report.type));
+      await updateSaved((saved) =>
+        saved.filter(
+          ({ at, type }) => at !== report.at || type !== report.type,
+        ),
+      );
     },
   });
 
   void updateSaved((saved) => {
     for (const report of saved) {
-      void post(report).catch(() => updateSaved((current) => [...current, report]));
+      void post(report).catch(() =>
+        updateSaved((current) => [...current, report]),
+      );
     }
 
     return [];
@@ -83,7 +99,9 @@ export function startReactNativeTracker({
     }
 
     const timeout = new Promise((resolve) => setTimeout(resolve, FATAL_WAIT));
-    void Promise.race([flush(), timeout]).finally(() => previous?.(error, isFatal));
+    void Promise.race([flush(), timeout]).finally(() =>
+      previous?.(error, isFatal),
+    );
   });
   HermesInternal?.enablePromiseRejectionTracker?.({
     allRejections: true,

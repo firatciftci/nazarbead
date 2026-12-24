@@ -28,9 +28,16 @@ export function createMiddleware(
   };
 }
 
-export function createNodeMiddleware(tracker: Tracker, options: ReceiveOptions = {}) {
+export function createNodeMiddleware(
+  tracker: Tracker,
+  options: ReceiveOptions = {},
+) {
   const endpoint = options.endpoint ?? "/__errors";
-  return (incoming: IncomingMessage, outgoing: ServerResponse, next: () => void): void => {
+  return (
+    incoming: IncomingMessage,
+    outgoing: ServerResponse,
+    next: () => void,
+  ): void => {
     if (incoming.url?.split("?", 1)[0] !== endpoint) {
       next();
       return;
@@ -48,14 +55,20 @@ export function createNodeMiddleware(tracker: Tracker, options: ReceiveOptions =
       method,
       headers,
       ...(method === "POST"
-        ? { body: Readable.toWeb(incoming) as ReadableStream<Uint8Array>, duplex: "half" }
+        ? {
+            body: Readable.toWeb(incoming) as ReadableStream<Uint8Array>,
+            duplex: "half",
+          }
         : {}),
     } as RequestInit);
-    const address = options.getAddress?.(request) ?? incoming.socket.remoteAddress;
+    const address =
+      options.getAddress?.(request) ?? incoming.socket.remoteAddress;
     void tracker
       .receive(request, {
         ...(address === undefined ? {} : { address }),
-        ...(options.getUser === undefined ? {} : { getUser: async () => options.getUser?.(request) }),
+        ...(options.getUser === undefined
+          ? {}
+          : { getUser: async () => options.getUser?.(request) }),
       })
       .then(({ status }) => {
         outgoing.writeHead(status).end();

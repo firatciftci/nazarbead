@@ -21,7 +21,10 @@ type ErrorBoundaryProps = {
   children?: ReactNode;
 };
 
-export class ErrorBoundary extends Component<ErrorBoundaryProps, { failure: { error: unknown } | null }> {
+export class ErrorBoundary extends Component<
+  ErrorBoundaryProps,
+  { failure: { error: unknown } | null }
+> {
   override state: { failure: { error: unknown } | null } = { failure: null };
 
   static getDerivedStateFromError(error: unknown) {

@@ -40,7 +40,9 @@ export function createErrorsHandle(
 
 export function createHandleError(
   getTracker: () => Tracker,
-  { getUserId }: { getUserId?: (locals: object) => string | null | undefined } = {},
+  {
+    getUserId,
+  }: { getUserId?: (locals: object) => string | null | undefined } = {},
 ) {
   return ({ kind = "unknown", error, event }: ServerFailure): void => {
     const status = (error as { status?: unknown } | null)?.status;

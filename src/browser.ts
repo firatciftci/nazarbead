@@ -7,10 +7,14 @@ const SEND_DELAY = 1000;
 
 const NOISE =
   /^(?:Script error\.?|ResizeObserver loop.*|Failed to fetch.*|Load failed.*|NetworkError when attempting.*|The (?:operation was aborted|network connection was lost|Internet connection appears to be offline).*|(?:signal is aborted|The user aborted a request).*|cancell?ed|navigation (?:was )?aborted|Transition was (?:skipped|aborted because of invalid state).*|Importing a module script failed.*|error loading dynamically imported module.*|Unable to preload CSS.*|Non-Error promise rejection captured.*)$/iu;
-const EXTENSION = /^(?:chrome|moz|safari|safari-web|webkit-masked|ms-browser)-?(?:extension|url):/iu;
+const EXTENSION =
+  /^(?:chrome|moz|safari|safari-web|webkit-masked|ms-browser)-?(?:extension|url):/iu;
 
 export type CaptureTarget = {
-  capture: (error: unknown, details?: { group?: string; path?: string }) => void;
+  capture: (
+    error: unknown,
+    details?: { group?: string; path?: string },
+  ) => void;
 };
 
 export type ReporterOptions = {
@@ -96,7 +100,10 @@ export function createReporter({
           ...(path === undefined ? {} : { path: cleanPath(path) }),
           ...(details.group === undefined ? {} : { group: details.group }),
         });
-        timer ??= setTimeout(() => void flush(), isRepeat ? SEND_DELAY * 30 : SEND_DELAY);
+        timer ??= setTimeout(
+          () => void flush(),
+          isRepeat ? SEND_DELAY * 30 : SEND_DELAY,
+        );
       } catch {
         return;
       }
@@ -127,8 +134,12 @@ export function startBrowserTracker({
   });
   const listeners = new AbortController();
   const { signal } = listeners;
-  addEventListener("error", (event) => capture(event.error ?? event.message), { signal });
-  addEventListener("unhandledrejection", (event) => capture(event.reason), { signal });
+  addEventListener("error", (event) => capture(event.error ?? event.message), {
+    signal,
+  });
+  addEventListener("unhandledrejection", (event) => capture(event.reason), {
+    signal,
+  });
   document.addEventListener(
     "visibilitychange",
     () => {

@@ -7,11 +7,14 @@ type Fields = Record<string, unknown>;
 const MAX_BODY = 1_048_576;
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "content-type, content-encoding, x-sentry-auth",
+  "access-control-allow-headers":
+    "content-type, content-encoding, x-sentry-auth",
 };
 
 function fields(value: unknown): Fields {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Fields) : {};
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Fields)
+    : {};
 }
 
 function text(value: unknown): string | undefined {
@@ -28,7 +31,11 @@ function readFrame(frame: Fields): Frame {
   const line = frame["lineno"];
   const column = frame["colno"];
   return {
-    file: text(frame["filename"]) ?? text(frame["module"]) ?? text(frame["package"]) ?? "unknown",
+    file:
+      text(frame["filename"]) ??
+      text(frame["module"]) ??
+      text(frame["package"]) ??
+      "unknown",
     ...(name === undefined || name === "?" ? {} : { function: name }),
     ...(typeof line === "number" ? { line } : {}),
     ...(typeof column === "number" ? { column } : {}),
@@ -49,7 +56,8 @@ function readException(exception: Fields): Cause {
 
 function getPlatform(event: Fields): Platform {
   const sdk = text(fields(event["sdk"])["name"]) ?? "";
-  return /browser|react(?!-native)|vue|svelte|solid|angular/u.test(sdk) && event["platform"] === "javascript"
+  return /browser|react(?!-native)|vue|svelte|solid|angular/u.test(sdk) &&
+    event["platform"] === "javascript"
     ? "browser"
     : "other";
 }
@@ -59,21 +67,30 @@ function getSystem(event: Fields): string | undefined {
   const parts = ["browser", "os", "runtime", "device"].flatMap((key) => {
     const context = fields(contexts[key]);
     const name = text(context["name"]) ?? text(context["model"]);
-    return name === undefined ? [] : [[name, text(context["version"])].filter(Boolean).join(" ")];
+    return name === undefined
+      ? []
+      : [[name, text(context["version"])].filter(Boolean).join(" ")];
   });
   return parts.length === 0 ? undefined : parts.join(", ");
 }
 
-export function translateSentryEvent(event: Fields, app: string): Report | null {
+export function translateSentryEvent(
+  event: Fields,
+  app: string,
+): Report | null {
   const exceptions = list(event["exception"]).map(readException).toReversed();
   const [main, ...causes] = exceptions;
-  const message = text(event["message"]) ?? text(fields(event["logentry"])["formatted"]);
+  const message =
+    text(event["message"]) ?? text(fields(event["logentry"])["formatted"]);
   if (main === undefined && message === undefined) {
     return null;
   }
 
   const url = text(fields(event["request"])["url"]);
-  const path = url !== undefined && URL.canParse(url) ? new URL(url).pathname : text(event["transaction"]);
+  const path =
+    url !== undefined && URL.canParse(url)
+      ? new URL(url).pathname
+      : text(event["transaction"]);
   const system = getSystem(event);
   const at = event["timestamp"];
   return {
@@ -82,7 +99,9 @@ export function translateSentryEvent(event: Fields, app: string): Report | null 
     platform: getPlatform(event),
     version: text(event["release"])?.slice(0, 64) ?? "unknown",
     ...(main ?? { type: "Message", message: message ?? "", stack: [] }),
-    at: new Date(typeof at === "number" ? at * 1000 : (text(at) ?? Date.now())).toISOString(),
+    at: new Date(
+      typeof at === "number" ? at * 1000 : (text(at) ?? Date.now()),
+    ).toISOString(),
     count: 1,
     ...(causes.length === 0 ? {} : { causes: causes.slice(0, LIMITS.causes) }),
     ...(path === undefined ? {} : { path }),
@@ -112,12 +131,18 @@ async function readBody(request: Request): Promise<string> {
   const encoding = request.headers.get("content-encoding");
   const stream =
     encoding === "gzip" || encoding === "deflate"
-      ? request.body?.pipeThrough(new DecompressionStream(encoding) as ReadableWritablePair<Uint8Array, Uint8Array>)
+      ? request.body?.pipeThrough(
+          new DecompressionStream(encoding) as ReadableWritablePair<
+            Uint8Array,
+            Uint8Array
+          >,
+        )
       : request.body;
   const decoder = new TextDecoder();
   let body = "";
   let size = 0;
-  for await (const chunk of (stream ?? []) as unknown as AsyncIterable<Uint8Array>) {
+  for await (const chunk of (stream ??
+    []) as unknown as AsyncIterable<Uint8Array>) {
     size += chunk.byteLength;
     if (size > MAX_BODY) {
       throw new Error("Too large");
@@ -134,13 +159,17 @@ export type SentryOptions = {
   getAddress?: (request: Request) => string | undefined;
 };
 
-export function createSentryMiddleware(tracker: Tracker, { projects, getAddress }: SentryOptions) {
+export function createSentryMiddleware(
+  tracker: Tracker,
+  { projects, getAddress }: SentryOptions,
+) {
   return async (
     request: Request,
     next: () => Response | Promise<Response>,
   ): Promise<Response> => {
     const { pathname } = new URL(request.url);
-    const [, project, kind] = /^\/api\/(\w+)\/(envelope|store)\/?$/u.exec(pathname) ?? [];
+    const [, project, kind] =
+      /^\/api\/(\w+)\/(envelope|store)\/?$/u.exec(pathname) ?? [];
     const app = project === undefined ? undefined : projects[project];
     if (app === undefined) {
       return next();
@@ -152,7 +181,10 @@ export function createSentryMiddleware(tracker: Tracker, { projects, getAddress 
 
     try {
       const body = await readBody(request);
-      const events = kind === "store" ? [fields(JSON.parse(body))] : readSentryEnvelope(body);
+      const events =
+        kind === "store"
+          ? [fields(JSON.parse(body))]
+          : readSentryEnvelope(body);
       const address = getAddress?.(request);
       let status = 200;
       for (const event of events) {
@@ -161,7 +193,10 @@ export function createSentryMiddleware(tracker: Tracker, { projects, getAddress 
           continue;
         }
 
-        while (JSON.stringify(report).length > LIMITS.body && report.stack.length > 0) {
+        while (
+          JSON.stringify(report).length > LIMITS.body &&
+          report.stack.length > 0
+        ) {
           report.stack = report.stack.slice(0, report.stack.length >> 1);
           delete report.causes;
         }
@@ -175,7 +210,10 @@ export function createSentryMiddleware(tracker: Tracker, { projects, getAddress 
           }),
           {
             ...(address === undefined ? {} : { address }),
-            getUser: async () => (typeof user === "string" || typeof user === "number" ? String(user) : null),
+            getUser: async () =>
+              typeof user === "string" || typeof user === "number"
+                ? String(user)
+                : null,
           },
         );
         status = response.status === 204 ? status : response.status;

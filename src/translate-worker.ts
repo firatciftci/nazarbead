@@ -24,9 +24,13 @@ export type Translated = { type: string; stack: Array<Frame> };
 
 export type SymbolKey = { app: string; build: string; format: SymbolFormat };
 
-export type WorkerRequest = TranslateRequest | { loaded: string; data: Uint8Array | null };
+export type WorkerRequest =
+  | TranslateRequest
+  | { loaded: string; data: Uint8Array | null };
 
-export type WorkerResponse = ({ id: number } & Translated) | { load: string; key: SymbolKey };
+export type WorkerResponse =
+  | ({ id: number } & Translated)
+  | { load: string; key: SymbolKey };
 
 const MAX_MAPS = 20;
 const MAX_SYMBOLS = 3;
@@ -53,7 +57,10 @@ function loadMap(path: string): Promise<TraceMap | null> {
   return loading;
 }
 
-function getMapPath(file: string, { isBrowser, mapsDirectory }: TranslateRequest): string | null {
+function getMapPath(
+  file: string,
+  { isBrowser, mapsDirectory }: TranslateRequest,
+): string | null {
   if (!isBrowser) {
     return file.startsWith("file://")
       ? `${fileURLToPath(file)}.map`
@@ -73,12 +80,17 @@ function getMapPath(file: string, { isBrowser, mapsDirectory }: TranslateRequest
 function cleanSource(source: string): string {
   return source
     .replace(/^(?:\w+:\/\/)?(?:\.{0,2}\/)+/u, "")
-    .replace(/^.*node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?/u, "node_modules/")
+    .replace(
+      /^.*node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?/u,
+      "node_modules/",
+    )
     .replace(/[?#].*$/u, "");
 }
 
 function describeLocalFile(frame: Frame): Frame {
-  const path = frame.file.startsWith("file://") ? fileURLToPath(frame.file) : frame.file;
+  const path = frame.file.startsWith("file://")
+    ? fileURLToPath(frame.file)
+    : frame.file;
   if (!isAbsolute(path)) {
     return frame;
   }
@@ -92,7 +104,8 @@ async function translate(request: TranslateRequest): Promise<Array<Frame>> {
   const frames: Array<Frame> = [];
   for (const frame of request.stack) {
     const path = getMapPath(frame.file, request);
-    const map = path === null || frame.line === undefined ? null : await loadMap(path);
+    const map =
+      path === null || frame.line === undefined ? null : await loadMap(path);
     const found =
       map === null || frame.line === undefined
         ? null
@@ -112,8 +125,11 @@ async function translate(request: TranslateRequest): Promise<Array<Frame>> {
       file,
       line: found.line,
       column: found.column + 1,
-      own: !file.startsWith("node_modules/") && !file.startsWith(".svelte-kit/"),
-      ...(request.isBrowser || frame.function === undefined ? {} : { function: frame.function }),
+      own:
+        !file.startsWith("node_modules/") && !file.startsWith(".svelte-kit/"),
+      ...(request.isBrowser || frame.function === undefined
+        ? {}
+        : { function: frame.function }),
     });
   }
 
@@ -185,7 +201,11 @@ function loadSymbols(key: SymbolKey): Promise<Symbols | null> {
   return opened;
 }
 
-async function translateNative({ type, stack, symbols: file }: TranslateRequest): Promise<Translated> {
+async function translateNative({
+  type,
+  stack,
+  symbols: file,
+}: TranslateRequest): Promise<Translated> {
   if (file === null) {
     return { type, stack };
   }
@@ -195,11 +215,18 @@ async function translateNative({ type, stack, symbols: file }: TranslateRequest)
     const frames: Array<Frame> = [];
     for (const [index, frame] of stack.entries()) {
       const address = frame.own === true ? readAppleAddress(frame) : null;
-      const found = address === null ? null : await loadSymbols({ app, build: address.build, format });
+      const found =
+        address === null
+          ? null
+          : await loadSymbols({ app, build: address.build, format });
       frames.push(
         ...(address === null || found?.format !== "apple"
           ? [frame]
-          : findAppleFrames(found.table, frame, address.offset - (index === 0 ? 0 : 1))),
+          : findAppleFrames(
+              found.table,
+              frame,
+              address.offset - (index === 0 ? 0 : 1),
+            )),
       );
     }
 
@@ -213,7 +240,10 @@ async function translateNative({ type, stack, symbols: file }: TranslateRequest)
 
   return {
     type,
-    stack: found?.format === "source-map" ? stack.map((frame) => translateBundleFrame(found.map, frame)) : stack,
+    stack:
+      found?.format === "source-map"
+        ? stack.map((frame) => translateBundleFrame(found.map, frame))
+        : stack,
   };
 }
 
@@ -221,7 +251,10 @@ function translateBundleFrame(map: TraceMap, frame: Frame): Frame {
   const found =
     frame.line === undefined
       ? null
-      : originalPositionFor(map, { line: frame.line, column: frame.column ?? 0 });
+      : originalPositionFor(map, {
+          line: frame.line,
+          column: frame.column ?? 0,
+        });
   if (found === null || found.source === null) {
     return frame;
   }
@@ -243,10 +276,16 @@ parentPort?.on("message", (request: WorkerRequest) => {
     return;
   }
 
-  void (request.symbols === null
-    ? translate(request).then((stack) => ({ type: request.type, stack }))
-    : translateNative(request)
+  void (
+    request.symbols === null
+      ? translate(request).then((stack) => ({ type: request.type, stack }))
+      : translateNative(request)
   )
     .catch(() => ({ type: request.type, stack: request.stack }))
-    .then((translated) => parentPort?.postMessage({ id: request.id, ...translated } satisfies WorkerResponse));
+    .then((translated) =>
+      parentPort?.postMessage({
+        id: request.id,
+        ...translated,
+      } satisfies WorkerResponse),
+    );
 });

@@ -9,7 +9,10 @@ import type {
 } from "./storage.ts";
 
 export type PostgresClient = {
-  query: (text: string, values?: Array<unknown>) => Promise<{ rows: Array<unknown> }>;
+  query: (
+    text: string,
+    values?: Array<unknown>,
+  ) => Promise<{ rows: Array<unknown> }>;
 };
 
 const MIGRATIONS = [
@@ -245,7 +248,11 @@ export type PostgresStorage = Storage & {
   list: (filter?: IssueFilter) => Promise<Array<ListedIssue>>;
   countByState: () => Promise<Record<IssueState, number>>;
   get: (id: string) => Promise<IssueDetails | null>;
-  setState: (ids: Array<string>, state: IssueState, by: string) => Promise<Array<string>>;
+  setState: (
+    ids: Array<string>,
+    state: IssueState,
+    by: string,
+  ) => Promise<Array<string>>;
   findSpikes: () => Promise<Array<Spike>>;
   getHealth: () => Promise<{
     lastAt: Date | null;
@@ -264,7 +271,10 @@ function days(alias: string) {
 }
 
 export function createPostgresStorage(client: PostgresClient): PostgresStorage {
-  async function rows<T>(text: string, values: Array<unknown> = []): Promise<Array<T>> {
+  async function rows<T>(
+    text: string,
+    values: Array<unknown> = [],
+  ): Promise<Array<T>> {
     const result = await client.query(text, values);
     return result.rows as Array<T>;
   }
@@ -338,7 +348,16 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
             and ($4::timestamptz is null or (date_trunc('milliseconds', i.last_at), i.id) < ($4, $5::bigint))
             and ($7::text is null or starts_with(i.first_version, $7)) and ($8::timestamptz is null or i.last_at >= $8)
           order by date_trunc('milliseconds', i.last_at) desc, i.id desc limit $6`,
-        [app, state, search, before?.lastAt ?? null, before?.id ?? null, limit, firstVersion, since],
+        [
+          app,
+          state,
+          search,
+          before?.lastAt ?? null,
+          before?.id ?? null,
+          limit,
+          firstVersion,
+          since,
+        ],
       );
     },
     async countByState() {
@@ -400,7 +419,9 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
     },
     async getHealth() {
       const [[latest], dropped] = await Promise.all([
-        rows<{ lastAt: Date | null }>('select max(last_at) as "lastAt" from nazarbead.issues'),
+        rows<{ lastAt: Date | null }>(
+          'select max(last_at) as "lastAt" from nazarbead.issues',
+        ),
         rows<{ app: string; reason: string; count: number }>(
           `select app, reason, sum(count)::float8 as count from nazarbead.dropped
             where day > ${TODAY} - 7 group by 1, 2 order by 3 desc`,
@@ -431,7 +452,10 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
       );
     },
     async forgetUser(user) {
-      await client.query("update nazarbead.examples set user_id = null where user_id = $1", [user]);
+      await client.query(
+        "update nazarbead.examples set user_id = null where user_id = $1",
+        [user],
+      );
     },
   };
 }

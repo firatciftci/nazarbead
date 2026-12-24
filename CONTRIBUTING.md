@@ -44,19 +44,19 @@ The tests create temporary databases on `postgres://postgres@localhost:5432/post
 - Keep each pull request to one change, with tests.
 - Title it in the [Conventional Commits](https://www.conventionalcommits.org) style: a type, an optional scope, then a short imperative summary, such as `fix(vue): keep the previous error handler`. Pull requests are always squash-merged, so the title becomes the commit message on `main`. A check fails until the title starts with one of these types:
 
-  | Type       | Use it for                                          |
-  | ---------- | --------------------------------------------------- |
-  | `feat`     | Something new for people using nazarbead             |
-  | `fix`      | A bug fix                                           |
-  | `perf`     | A speedup with no change in behavior                |
-  | `refactor` | Restructured code with no change in behavior        |
-  | `docs`     | The README and other documentation                  |
-  | `style`    | Formatting only                                     |
-  | `test`     | Tests and benchmarks                                |
-  | `build`    | Dependencies, packaging and build tooling           |
-  | `ci`       | GitHub Actions and Renovate                         |
-  | `chore`    | Anything else, such as release commits              |
-  | `revert`   | Undoing an earlier commit                           |
+  | Type       | Use it for                                   |
+  | ---------- | -------------------------------------------- |
+  | `feat`     | Something new for people using nazarbead     |
+  | `fix`      | A bug fix                                    |
+  | `perf`     | A speedup with no change in behavior         |
+  | `refactor` | Restructured code with no change in behavior |
+  | `docs`     | The README and other documentation           |
+  | `style`    | Formatting only                              |
+  | `test`     | Tests and benchmarks                         |
+  | `build`    | Dependencies, packaging and build tooling    |
+  | `ci`       | GitHub Actions and Renovate                  |
+  | `chore`    | Anything else, such as release commits       |
+  | `revert`   | Undoing an earlier commit                    |
 
   Add `!` after the type or scope (`feat!: …`) for a change that breaks existing code or stored data.
 

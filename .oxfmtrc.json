@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "objectWrap": "collapse",
+  "printWidth": 80,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "node_modules",
+    "dist",
+    "android",
+    "swift",
+    "samples",
+    "test/fixtures",
+    "src/translate-worker.generated.ts",
+    "PLAN.md"
+  ]
+}

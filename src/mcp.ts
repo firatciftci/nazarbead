@@ -5,7 +5,10 @@ import type { JsonSchemaType } from "@modelcontextprotocol/server";
 import { fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 
 export type ErrorServerOptions = {
-  storage: Pick<PostgresStorage, "list" | "get" | "setState" | "getHealth" | "countByState">;
+  storage: Pick<
+    PostgresStorage,
+    "list" | "get" | "setState" | "getHealth" | "countByState"
+  >;
   writer?: string;
 };
 
@@ -26,11 +29,16 @@ const TEXT = { type: "string" } as const;
 const NUMBER = { type: "number" } as const;
 const NULLABLE_TEXT = { type: ["string", "null"] } as const;
 
-function object(properties: Record<string, JsonSchemaType>, optional: Array<string> = []) {
+function object(
+  properties: Record<string, JsonSchemaType>,
+  optional: Array<string> = [],
+) {
   return {
     type: "object",
     properties,
-    required: Object.keys(properties).filter((name) => !optional.includes(name)),
+    required: Object.keys(properties).filter(
+      (name) => !optional.includes(name),
+    ),
   } as const;
 }
 
@@ -55,7 +63,13 @@ const ERROR = {
 
 const FRAMES = list(
   object(
-    { file: TEXT, function: TEXT, line: NUMBER, column: NUMBER, own: { type: "boolean" } },
+    {
+      file: TEXT,
+      function: TEXT,
+      line: NUMBER,
+      column: NUMBER,
+      own: { type: "boolean" },
+    },
     ["function", "line", "column", "own"],
   ),
 );
@@ -89,29 +103,45 @@ function describe(issue: ListedIssue) {
 }
 
 function cleanStack(stack: Array<Frame>) {
-  return stack.slice(0, LIMITS.frames).map((frame) => ({
-    ...frame,
-    file: cleanLine(frame.file),
-    ...(frame.function === undefined ? {} : { function: cleanLine(frame.function) }),
-  }));
+  return stack
+    .slice(0, LIMITS.frames)
+    .map((frame) => ({
+      ...frame,
+      file: cleanLine(frame.file),
+      ...(frame.function === undefined
+        ? {}
+        : { function: cleanLine(frame.function) }),
+    }));
 }
 
 function cleanCause({ type, message, stack }: Cause) {
-  return { type: cleanLine(type), message: clean(message), stack: cleanStack(stack) };
+  return {
+    type: cleanLine(type),
+    message: clean(message),
+    stack: cleanStack(stack),
+  };
 }
 
 function cleanNames(counts: Array<{ name: string; count: number }>) {
   return counts.map(({ name, count }) => ({ name: cleanLine(name), count }));
 }
 
-function describeExample({ at, report }: { at: Date; report: Omit<Report, "user"> }) {
+function describeExample({
+  at,
+  report,
+}: {
+  at: Date;
+  report: Omit<Report, "user">;
+}) {
   return {
     at: at.toISOString(),
     version: cleanLine(report.version),
     ...cleanCause(report),
     causes: (report.causes ?? []).map((cause) => cleanCause(cause)),
     ...(report.path === undefined ? {} : { path: cleanLine(report.path) }),
-    ...(report.system === undefined ? {} : { system: cleanLine(report.system) }),
+    ...(report.system === undefined
+      ? {}
+      : { system: cleanLine(report.system) }),
   };
 }
 
@@ -135,7 +165,10 @@ function refuse(text: string) {
   return { content: [{ type: "text" as const, text }], isError: true };
 }
 
-export function createErrorServer({ storage, writer }: ErrorServerOptions): McpServer {
+export function createErrorServer({
+  storage,
+  writer,
+}: ErrorServerOptions): McpServer {
   const server = new McpServer(
     { name: "nazarbead", title: "nazarbead", version: "1" },
     { instructions: INSTRUCTIONS },
@@ -160,20 +193,33 @@ export function createErrorServer({ storage, writer }: ErrorServerOptions): McpS
         type: "object",
         additionalProperties: false,
         properties: {
-          app: { ...TEXT, description: "The exact name of an app, as other results show it" },
+          app: {
+            ...TEXT,
+            description: "The exact name of an app, as other results show it",
+          },
           state: { type: "string", enum: [...STATES, "any"], default: "open" },
-          text: { ...TEXT, description: "Part of the error's type, message, or file path" },
+          text: {
+            ...TEXT,
+            description: "Part of the error's type, message, or file path",
+          },
           firstVersion: {
             ...TEXT,
             minLength: 4,
-            description: "Only errors first seen in this version. A shortened commit works",
+            description:
+              "Only errors first seen in this version. A shortened commit works",
           },
           since: {
             ...TEXT,
             pattern: "^\\d{4}-\\d{2}-\\d{2}(T[\\d:.]+(Z|[+-]\\d{2}:\\d{2}))?$",
-            description: "Only errors that happened since this ISO 8601 date or time",
+            description:
+              "Only errors that happened since this ISO 8601 date or time",
           },
-          limit: { type: "integer", minimum: 1, maximum: 50, default: LIMITS.page },
+          limit: {
+            type: "integer",
+            minimum: 1,
+            maximum: 50,
+            default: LIMITS.page,
+          },
           cursor: {
             ...TEXT,
             pattern: "^\\d{1,15}-[1-9]\\d{0,17}$",
@@ -185,7 +231,14 @@ export function createErrorServer({ storage, writer }: ErrorServerOptions): McpS
         object(
           {
             errors: list(
-              object({ ...ERROR, reported: object({ type: TEXT, message: TEXT, file: NULLABLE_TEXT }) }),
+              object({
+                ...ERROR,
+                reported: object({
+                  type: TEXT,
+                  message: TEXT,
+                  file: NULLABLE_TEXT,
+                }),
+              }),
             ),
             nextCursor: TEXT,
           },
@@ -194,7 +247,15 @@ export function createErrorServer({ storage, writer }: ErrorServerOptions): McpS
       ),
       annotations: readOnly,
     },
-    async ({ app, state = "open", text, firstVersion, since, limit = LIMITS.page, cursor }) => {
+    async ({
+      app,
+      state = "open",
+      text,
+      firstVersion,
+      since,
+      limit = LIMITS.page,
+      cursor,
+    }) => {
       const from = since === undefined ? null : new Date(since);
       if (from !== null && Number.isNaN(from.getTime())) {
         return refuse(`"${since}" is not a real date.`);
@@ -220,7 +281,9 @@ export function createErrorServer({ storage, writer }: ErrorServerOptions): McpS
             file: issue.culprit === null ? null : cleanLine(issue.culprit),
           },
         })),
-        ...(found.length > limit && last !== undefined ? { nextCursor: writeCursor(last) } : {}),
+        ...(found.length > limit && last !== undefined
+          ? { nextCursor: writeCursor(last) }
+          : {}),
       });
     },
   );
@@ -241,7 +304,8 @@ export function createErrorServer({ storage, writer }: ErrorServerOptions): McpS
             minimum: 1,
             maximum: 5,
             default: 1,
-            description: "How many recent examples to return. One is usually enough, as they mostly share a stack trace",
+            description:
+              "How many recent examples to return. One is usually enough, as they mostly share a stack trace",
           },
         },
         required: ["id"],
@@ -261,7 +325,9 @@ export function createErrorServer({ storage, writer }: ErrorServerOptions): McpS
                   type: TEXT,
                   message: TEXT,
                   stack: FRAMES,
-                  causes: list(object({ type: TEXT, message: TEXT, stack: FRAMES })),
+                  causes: list(
+                    object({ type: TEXT, message: TEXT, stack: FRAMES }),
+                  ),
                   path: TEXT,
                   system: TEXT,
                 },
@@ -285,7 +351,9 @@ export function createErrorServer({ storage, writer }: ErrorServerOptions): McpS
           versions: cleanNames(issue.versions),
           systems: cleanNames(issue.systems),
           paths: cleanNames(issue.paths),
-          examples: issue.examples.slice(0, examples).map((example) => describeExample(example)),
+          examples: issue.examples
+            .slice(0, examples)
+            .map((example) => describeExample(example)),
         },
       });
     },
@@ -339,12 +407,20 @@ export function createErrorServer({ storage, writer }: ErrorServerOptions): McpS
           type: "object",
           additionalProperties: false,
           properties: {
-            ids: { type: "array", items: ID, minItems: 1, maxItems: 50, uniqueItems: true },
+            ids: {
+              type: "array",
+              items: ID,
+              minItems: 1,
+              maxItems: 50,
+              uniqueItems: true,
+            },
             state: { type: "string", enum: STATES },
           },
           required: ["ids", "state"],
         }),
-        outputSchema: fromJsonSchema(object({ state: TEXT, changed: list(TEXT), unchanged: list(TEXT) })),
+        outputSchema: fromJsonSchema(
+          object({ state: TEXT, changed: list(TEXT), unchanged: list(TEXT) }),
+        ),
         annotations: {
           readOnlyHint: false,
           destructiveHint: false,
@@ -354,7 +430,11 @@ export function createErrorServer({ storage, writer }: ErrorServerOptions): McpS
       },
       async ({ ids, state }) => {
         const changed = await storage.setState(ids, state, writer);
-        return answer({ state, changed, unchanged: ids.filter((id) => !changed.includes(id)) });
+        return answer({
+          state,
+          changed,
+          unchanged: ids.filter((id) => !changed.includes(id)),
+        });
       },
     );
   }

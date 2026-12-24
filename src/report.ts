@@ -1,4 +1,11 @@
-export type Platform = "browser" | "node" | "worker" | "ios" | "android" | "react-native" | "other";
+export type Platform =
+  | "browser"
+  | "node"
+  | "worker"
+  | "ios"
+  | "android"
+  | "react-native"
+  | "other";
 
 export type Frame = {
   file: string;
@@ -51,7 +58,10 @@ function isFields(value: unknown): value is Fields {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function text(value: unknown, length: number = LIMITS.text): string | undefined {
+function text(
+  value: unknown,
+  length: number = LIMITS.text,
+): string | undefined {
   return typeof value === "string" && value !== ""
     ? value.replaceAll("\0", "").slice(0, length)
     : undefined;
@@ -117,7 +127,8 @@ export function readReport(value: unknown, now = Date.now()): Report | null {
     return null;
   }
 
-  const sent = typeof value["at"] === "string" ? Date.parse(value["at"]) : Number.NaN;
+  const sent =
+    typeof value["at"] === "string" ? Date.parse(value["at"]) : Number.NaN;
   const oldest = now - 30 * 86_400_000;
   const causes = Array.isArray(value["causes"])
     ? value["causes"]

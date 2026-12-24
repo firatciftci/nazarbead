@@ -7,21 +7,37 @@ type ViteConfig = {
   environments?: Record<string, { build: { outDir: string } } | undefined>;
 };
 
-export function privateSourceMaps({ to, publicDirectory }: { to: string; publicDirectory?: string }) {
+export function privateSourceMaps({
+  to,
+  publicDirectory,
+}: {
+  to: string;
+  publicDirectory?: string;
+}) {
   let from = "";
   return {
     name: "nazarbead",
     apply: "build" as const,
-    config: () => ({ environments: { client: { build: { sourcemap: "hidden" as const } } } }),
+    config: () => ({
+      environments: { client: { build: { sourcemap: "hidden" as const } } },
+    }),
     configResolved({ root, build, environments }: ViteConfig) {
-      from = resolve(root, publicDirectory ?? environments?.["client"]?.build.outDir ?? build.outDir);
+      from = resolve(
+        root,
+        publicDirectory ??
+          environments?.["client"]?.build.outDir ??
+          build.outDir,
+      );
       to = resolve(root, to);
     },
     closeBundle: {
       order: "post" as const,
       sequential: true,
       handler(this: { environment?: { name: string } }) {
-        if (this.environment !== undefined && this.environment.name !== "client") {
+        if (
+          this.environment !== undefined &&
+          this.environment.name !== "client"
+        ) {
           return;
         }
 

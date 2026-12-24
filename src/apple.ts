@@ -34,13 +34,19 @@ function readRow(start: number, end: number, text: string, root: string): Row {
 }
 
 function getName(text: string): string {
-  return text.replace(/ \[[^\]]*\]\s*$/u, "").replace(/^(?:generic )?(?:partial )?speciali[sz]ed /u, "");
+  return text
+    .replace(/ \[[^\]]*\]\s*$/u, "")
+    .replace(/^(?:generic )?(?:partial )?speciali[sz]ed /u, "");
 }
 
 function findRow(rows: Array<Row>, start: number): Row | undefined {
   let found: Row | undefined;
   for (const row of rows) {
-    if (row.start <= start && start < row.end && (found === undefined || row.start >= found.start)) {
+    if (
+      row.start <= start &&
+      start < row.end &&
+      (found === undefined || row.start >= found.start)
+    ) {
       found = row;
     }
   }
@@ -49,14 +55,25 @@ function findRow(rows: Array<Row>, start: number): Row | undefined {
 }
 
 /** Finds where `start` is, from the innermost inlined function outward. */
-function getPlaces(start: number, name: string, rows: Array<Row>, inlined: Array<Inlined>): Array<Place> {
+function getPlaces(
+  start: number,
+  name: string,
+  rows: Array<Row>,
+  inlined: Array<Inlined>,
+): Array<Place> {
   const levels = [{ name, rows, call: undefined as Row | undefined }];
   const active = inlined
     .filter((entry) => entry.start <= start && start < entry.end)
     .sort((left, right) => right.end - right.start - (left.end - left.start));
   for (const entry of active) {
-    const call = entry.rows.findIndex((row) => row.start === entry.start && row.end === entry.end);
-    levels.push({ name: entry.name, rows: entry.rows.toSpliced(call, call === -1 ? 0 : 1), call: entry.rows[call] });
+    const call = entry.rows.findIndex(
+      (row) => row.start === entry.start && row.end === entry.end,
+    );
+    levels.push({
+      name: entry.name,
+      rows: entry.rows.toSpliced(call, call === -1 ? 0 : 1),
+      call: entry.rows[call],
+    });
   }
 
   const places: Array<Place> = [];
@@ -68,9 +85,15 @@ function getPlaces(start: number, name: string, rows: Array<Row>, inlined: Array
       const near = isKnown
         ? row
         : index === 0
-          ? (rows.findLast((entry) => entry.file !== null && entry.start <= start) ?? rows.find(({ file }) => file !== null))
+          ? (rows.findLast(
+              (entry) => entry.file !== null && entry.start <= start,
+            ) ?? rows.find(({ file }) => file !== null))
           : undefined;
-      places.push({ name: level.name, file: near?.file ?? null, line: isKnown ? row.line : 0 });
+      places.push({
+        name: level.name,
+        file: near?.file ?? null,
+        line: isKnown ? row.line : 0,
+      });
     }
   }
 
@@ -78,9 +101,16 @@ function getPlaces(start: number, name: string, rows: Array<Row>, inlined: Array
 }
 
 /** Reads the output of Apple's `symbols -arch all -fullSourcePath -inlineFrames`. */
-export async function readAppleSymbols(lines: AsyncIterable<string>, root: string): Promise<Array<AppleTable>> {
+export async function readAppleSymbols(
+  lines: AsyncIterable<string>,
+  root: string,
+): Promise<Array<AppleTable>> {
   const tables: Array<AppleTable> = [];
-  const indexes = { names: new Map<string, number>(), files: new Map<string, number>(), nodes: new Map<string, number>() };
+  const indexes = {
+    names: new Map<string, number>(),
+    files: new Map<string, number>(),
+    nodes: new Map<string, number>(),
+  };
   let table: AppleTable | undefined;
   let text = 0;
   let isCode = false;
@@ -120,10 +150,17 @@ export async function readAppleSymbols(lines: AsyncIterable<string>, root: strin
       edges.add(range.end);
     }
 
-    for (const edge of [...edges].filter((value) => value >= start && value < end).sort((left, right) => left - right)) {
+    for (const edge of [...edges]
+      .filter((value) => value >= start && value < end)
+      .sort((left, right) => left - right)) {
       let node = 0;
       for (const place of getPlaces(edge, name, rows, inlined)) {
-        const values = [intern("names", place.name), place.file === null ? 0 : intern("files", place.file) + 1, place.line, node];
+        const values = [
+          intern("names", place.name),
+          place.file === null ? 0 : intern("files", place.file) + 1,
+          place.line,
+          node,
+        ];
         const key = values.join(",");
         node = indexes.nodes.get(key) ?? table.nodes.push(...values) / 4;
         indexes.nodes.set(key, node);
@@ -138,7 +175,9 @@ export async function readAppleSymbols(lines: AsyncIterable<string>, root: strin
   }
 
   for await (const line of lines) {
-    const uuid = /^ {4}([\dA-F]{8}(?:-[\dA-F]{4}){3}-[\dA-F]{12}) /u.exec(line)?.[1];
+    const uuid = /^ {4}([\dA-F]{8}(?:-[\dA-F]{4}){3}-[\dA-F]{12}) /u.exec(
+      line,
+    )?.[1];
     if (uuid !== undefined) {
       finish();
       table = { uuid, names: [], files: [], nodes: [], ranges: [] };
@@ -202,12 +241,23 @@ export function openAppleTable(json: string): AppleIndex {
 }
 
 /** Splits "<binary UUID>+<offset>" into its parts. */
-export function readAppleAddress(frame: Frame): { build: string; offset: number } | null {
-  const [, build, offset] = /^([\dA-F]{8}(?:-[\dA-F]{4}){3}-[\dA-F]{12})\+(\d+)$/iu.exec(frame.function ?? "") ?? [];
-  return build === undefined ? null : { build: build.toUpperCase(), offset: Number(offset) };
+export function readAppleAddress(
+  frame: Frame,
+): { build: string; offset: number } | null {
+  const [, build, offset] =
+    /^([\dA-F]{8}(?:-[\dA-F]{4}){3}-[\dA-F]{12})\+(\d+)$/iu.exec(
+      frame.function ?? "",
+    ) ?? [];
+  return build === undefined
+    ? null
+    : { build: build.toUpperCase(), offset: Number(offset) };
 }
 
-export function findAppleFrames(table: AppleIndex, frame: Frame, offset: number): Array<Frame> {
+export function findAppleFrames(
+  table: AppleIndex,
+  frame: Frame,
+  offset: number,
+): Array<Frame> {
   let low = 0;
   let high = table.starts.length;
   while (low < high) {
@@ -222,14 +272,20 @@ export function findAppleFrames(table: AppleIndex, frame: Frame, offset: number)
   const frames: Array<Frame> = [];
   let node = low === 0 ? 0 : (table.ranges[low * 2 - 1] ?? 0);
   while (node !== 0) {
-    const [name = 0, file = 0, line = 0, outer = 0] = table.nodes.slice(node * 4 - 4, node * 4);
+    const [name = 0, file = 0, line = 0, outer = 0] = table.nodes.slice(
+      node * 4 - 4,
+      node * 4,
+    );
     const path = file === 0 ? undefined : table.files[file - 1];
     const called = table.names[name] ?? "";
     frames.push({
       file: path?.replace(/^\//u, "") ?? frame.file,
       function: called.slice(0, 300),
       ...(line === 0 ? {} : { line }),
-      own: !called.startsWith(FAILURE) && path?.startsWith("/") !== true && frame.own === true,
+      own:
+        !called.startsWith(FAILURE) &&
+        path?.startsWith("/") !== true &&
+        frame.own === true,
     });
     node = outer;
   }

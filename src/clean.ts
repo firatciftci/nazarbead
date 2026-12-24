@@ -4,9 +4,15 @@ const RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\n\s*params: [\s\S]*$/u, ""],
   [/\b([a-z][a-z\d+.-]*:\/\/)[^\s/@]+@/giu, "$1"],
   [/(\b[a-z][a-z\d+.-]*:\/\/[^\s?#"'<>()]*)[?#][^\s"'<>()]*/giu, "$1"],
-  [/[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63})+/gu, "<email>"],
+  [
+    /[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63})+/gu,
+    "<email>",
+  ],
   [/\b(bearer|basic)\s+[\w.~+/=-]{8,}/giu, "$1 <secret>"],
-  [/\b(password|passwd|secret|token|api[_-]?key|authorization|cookie)(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/giu, "$1$2<secret>"],
+  [
+    /\b(password|passwd|secret|token|api[_-]?key|authorization|cookie)(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/giu,
+    "$1$2<secret>",
+  ],
   [/\beyJ[\w-]+\.[\w-]+(?:\.[\w-]*)?/gu, "<secret>"],
   [/\b(?:sk|pk|rk|re|whsec|ghp|gho|npm)_\w{8,}/gu, "<secret>"],
   [/\b(?=[\w-]*\d)(?=[\w-]*[a-z])[\w-]{40,}/giu, "<secret>"],

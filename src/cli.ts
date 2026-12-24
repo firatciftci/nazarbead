@@ -22,22 +22,45 @@ const USAGE = `Usage:
 
 Both use the database at DATABASE_URL.`;
 
-type SourceMap = { version: number; sources?: Array<string | null>; names?: Array<string>; mappings?: string };
+type SourceMap = {
+  version: number;
+  sources?: Array<string | null>;
+  names?: Array<string>;
+  mappings?: string;
+};
 
-type Build = Pick<SymbolFile, "build" | "format"> & { content: string | Uint8Array };
+type Build = Pick<SymbolFile, "build" | "format"> & {
+  content: string | Uint8Array;
+};
 
 async function readDsym(path: string): Promise<Array<Build>> {
-  const tool = spawn("symbols", ["-arch", "all", "-fullSourcePath", "-inlineFrames", path], {
-    stdio: ["ignore", "pipe", "inherit"],
-  });
+  const tool = spawn(
+    "symbols",
+    ["-arch", "all", "-fullSourcePath", "-inlineFrames", path],
+    { stdio: ["ignore", "pipe", "inherit"] },
+  );
   const failed = new Promise<never>((_, reject) => {
-    tool.on("error", () => reject(new Error("Apple's symbols tool is missing. It comes with Xcode.")));
+    tool.on("error", () =>
+      reject(
+        new Error("Apple's symbols tool is missing. It comes with Xcode."),
+      ),
+    );
   });
-  const tables = await Promise.race([failed, readAppleSymbols(createInterface({ input: tool.stdout }), process.cwd())]);
-  return tables.map((table) => ({ build: table.uuid, format: "apple", content: JSON.stringify(table) }));
+  const tables = await Promise.race([
+    failed,
+    readAppleSymbols(createInterface({ input: tool.stdout }), process.cwd()),
+  ]);
+  return tables.map((table) => ({
+    build: table.uuid,
+    format: "apple",
+    content: JSON.stringify(table),
+  }));
 }
 
-async function readSourceMap(path: string, version: string): Promise<Array<Build>> {
+async function readSourceMap(
+  path: string,
+  version: string,
+): Promise<Array<Build>> {
   const map = JSON.parse(await readFile(path, "utf8")) as SourceMap;
   if (map.sources === undefined || map.mappings === undefined) {
     throw new Error(`${path} is not a source map with a list of sources.`);
@@ -46,7 +69,9 @@ async function readSourceMap(path: string, version: string): Promise<Array<Build
   const content = JSON.stringify({
     version: 3,
     names: map.names ?? [],
-    sources: map.sources.map((source) => (source === null ? null : sourcePath(source, process.cwd()))),
+    sources: map.sources.map((source) =>
+      source === null ? null : sourcePath(source, process.cwd()),
+    ),
     mappings: map.mappings,
   });
   return [{ build: version, format: "source-map", content }];
@@ -82,16 +107,25 @@ async function loadPostgres(): Promise<typeof import("pg")> {
   try {
     return await import("pg");
   } catch {
-    const path = createRequire(join(process.cwd(), "package.json")).resolve("pg");
+    const path = createRequire(join(process.cwd(), "package.json")).resolve(
+      "pg",
+    );
     return (await import(pathToFileURL(path).href)) as typeof import("pg");
   }
 }
 
-async function saveSymbols(paths: Array<string>, app: string, version: string, connectionString: string) {
+async function saveSymbols(
+  paths: Array<string>,
+  app: string,
+  version: string,
+  connectionString: string,
+) {
   const { default: pg } = await loadPostgres();
   const client = new pg.Client({ connectionString });
   const storage = createPostgresStorage(client);
-  const builds = (await Promise.all(paths.map((path) => read(path, version)))).flat();
+  const builds = (
+    await Promise.all(paths.map((path) => read(path, version)))
+  ).flat();
   if (builds.length === 0) {
     throw new Error("No symbols found.");
   }
@@ -101,7 +135,9 @@ async function saveSymbols(paths: Array<string>, app: string, version: string, c
     for (const { build, format, content } of builds) {
       const data = await promisify(gzip)(content);
       await storage.saveSymbols({ app, version, build, format, data });
-      console.log(`Saved ${format} symbols of ${app} ${version}, ${build}: ${Math.ceil(data.byteLength / 1024)} KB`);
+      console.log(
+        `Saved ${format} symbols of ${app} ${version}, ${build}: ${Math.ceil(data.byteLength / 1024)} KB`,
+      );
     }
   } finally {
     await client.end();
@@ -109,22 +145,31 @@ async function saveSymbols(paths: Array<string>, app: string, version: string, c
 }
 
 async function serveErrors(connectionString: string, canWrite: boolean) {
-  const [{ default: pg }, { serveStdio }, { createErrorServer }] = await Promise.all([
-    loadPostgres(),
-    import("@modelcontextprotocol/server/stdio"),
-    import("./mcp.ts"),
-  ]).catch(() => {
-    throw new Error("Install pg and @modelcontextprotocol/server in this project first.");
-  });
+  const [{ default: pg }, { serveStdio }, { createErrorServer }] =
+    await Promise.all([
+      loadPostgres(),
+      import("@modelcontextprotocol/server/stdio"),
+      import("./mcp.ts"),
+    ]).catch(() => {
+      throw new Error(
+        "Install pg and @modelcontextprotocol/server in this project first.",
+      );
+    });
   const pool = new pg.Pool({ connectionString, max: 2 });
   pool.on("error", (error) => console.error(error.message));
   if (!canWrite) {
-    pool.on("connect", (client) => void client.query("set default_transaction_read_only = on"));
+    pool.on(
+      "connect",
+      (client) => void client.query("set default_transaction_read_only = on"),
+    );
   }
 
   const storage = createPostgresStorage(pool);
   serveStdio(() => {
-    const server = createErrorServer({ storage, ...(canWrite ? { writer: "agent" } : {}) });
+    const server = createErrorServer({
+      storage,
+      ...(canWrite ? { writer: "agent" } : {}),
+    });
     server.server.onclose = () => void pool.end();
     return server;
   });
@@ -133,7 +178,12 @@ async function serveErrors(connectionString: string, canWrite: boolean) {
 try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { app: { type: "string" }, version: { type: "string" }, write: { type: "boolean" }, help: { type: "boolean", short: "h" } },
+    options: {
+      app: { type: "string" },
+      version: { type: "string" },
+      write: { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+    },
   });
   const [command, ...paths] = positionals;
   const databaseUrl = process.env["DATABASE_URL"] ?? "";
@@ -145,7 +195,11 @@ try {
     throw new Error("Set DATABASE_URL to the database that nazarbead uses.");
   } else if (command === "mcp") {
     await serveErrors(databaseUrl, values.write === true);
-  } else if (values.app === undefined || values.version === undefined || paths.length === 0) {
+  } else if (
+    values.app === undefined ||
+    values.version === undefined ||
+    paths.length === 0
+  ) {
     throw new Error(USAGE);
   } else {
     await saveSymbols(paths, values.app, values.version, databaseUrl);

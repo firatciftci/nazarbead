@@ -78,7 +78,10 @@ If your server is behind a proxy, pass `getAddress` to return the visitor’s re
 // errors.client.ts
 import { startBrowserTracker } from "nazarbead/browser";
 
-export const tracker = startBrowserTracker({ app: "shop", version: import.meta.env.VITE_GIT_COMMIT });
+export const tracker = startBrowserTracker({
+  app: "shop",
+  version: import.meta.env.VITE_GIT_COMMIT,
+});
 ```
 
 This catches everything that reaches the browser’s own error events. Frameworks often catch errors themselves first, so add yours below.
@@ -89,7 +92,9 @@ This catches everything that reaches the browser’s own error events. Framework
 // vite.config.ts
 import { privateSourceMaps } from "nazarbead/vite";
 
-export default defineConfig({ plugins: [privateSourceMaps({ to: "build/maps" })] });
+export default defineConfig({
+  plugins: [privateSourceMaps({ to: "build/maps" })],
+});
 ```
 
 With another bundler, build hidden source maps and move them into `mapsDirectory`, keeping the same paths as their public URLs.
@@ -109,7 +114,10 @@ createRoot(element, createRootOptions(tracker)).render(<App />);
 Requires React 19. `createRootOptions` also works with `hydrateRoot`. When a framework creates the root for you, wrap your app in `ErrorBoundary` instead:
 
 ```tsx
-<ErrorBoundary tracker={tracker} fallback={(error, reset) => <button onClick={reset}>Try again</button>}>
+<ErrorBoundary
+  tracker={tracker}
+  fallback={(error, reset) => <button onClick={reset}>Try again</button>}
+>
   <App />
 </ErrorBoundary>
 ```
@@ -180,7 +188,10 @@ export const { handleError } = trackErrors({ app: "shop", version });
 import { browserSourceMaps, withPrivateMaps } from "nazarbead/sveltekit/vite";
 
 export default defineConfig({
-  plugins: [browserSourceMaps(), sveltekit({ adapter: withPrivateMaps(adapter()) })],
+  plugins: [
+    browserSourceMaps(),
+    sveltekit({ adapter: withPrivateMaps(adapter()) }),
+  ],
 });
 ```
 
@@ -317,11 +328,11 @@ pnpm exec nazarbead symbols --app shop-android --version "3.2 (41)" app/build/ou
 pnpm exec nazarbead symbols --app shop-app-ios --version "3.2 (41)" main.jsbundle.map
 ```
 
-| File | From |
-| --- | --- |
-| `.dSYM` | Xcode. The command needs a Mac with Xcode. |
+| File          | From                                               |
+| ------------- | -------------------------------------------------- |
+| `.dSYM`       | Xcode. The command needs a Mac with Xcode.         |
 | `mapping.txt` | R8, for Android apps with `isMinifyEnabled = true` |
-| `.map` | React Native’s bundler, with or without Hermes |
+| `.map`        | React Native’s bundler, with or without Hermes     |
 
 - Deploy the server with this version of nazarbead, and run `storage.migrate()`, before you save the first file.
 - The version must be exactly the one the app reports.
@@ -372,15 +383,15 @@ const issue = await storage.get(issues[0].id);
 await storage.setState([issue.id], "resolved", "ada");
 ```
 
-| Method | What it does |
-| --- | --- |
-| `list(filter)` | Lists issues, most recent first, with daily counts for 14 days |
-| `get(id)` | Returns one issue with its versions, browsers, pages, and latest examples |
-| `setState(ids, state, by)` | Marks issues `open`, `resolved`, or `ignored` |
-| `countByState()` | Counts issues in each state |
-| `findSpikes()` | Returns issues that suddenly became frequent, each at most once a day |
-| `getHealth()` | Returns when the last error arrived, and what was dropped and why |
-| `forgetUser(id)` | Removes a user ID from every example |
+| Method                     | What it does                                                              |
+| -------------------------- | ------------------------------------------------------------------------- |
+| `list(filter)`             | Lists issues, most recent first, with daily counts for 14 days            |
+| `get(id)`                  | Returns one issue with its versions, browsers, pages, and latest examples |
+| `setState(ids, state, by)` | Marks issues `open`, `resolved`, or `ignored`                             |
+| `countByState()`           | Counts issues in each state                                               |
+| `findSpikes()`             | Returns issues that suddenly became frequent, each at most once a day     |
+| `getHealth()`              | Returns when the last error arrived, and what was dropped and why         |
+| `forgetUser(id)`           | Removes a user ID from every example                                      |
 
 Pass `onSaved` to `createTracker` to learn about new and returned issues as they are saved.
 
@@ -397,7 +408,10 @@ pnpm add @modelcontextprotocol/server
 Serve it from your app, behind your own sign-in:
 
 ```ts
-import { createMcpHandler, requireBearerAuth } from "@modelcontextprotocol/server";
+import {
+  createMcpHandler,
+  requireBearerAuth,
+} from "@modelcontextprotocol/server";
 import { createErrorServer } from "nazarbead/mcp";
 
 const url = new URL("https://shop.example/mcp");
@@ -409,24 +423,28 @@ const authorize = requireBearerAuth({
 const handler = createMcpHandler(({ authInfo }) =>
   createErrorServer({
     storage,
-    writer: authInfo?.scopes.includes("errors:write") ? authInfo.clientId : undefined,
+    writer: authInfo?.scopes.includes("errors:write")
+      ? authInfo.clientId
+      : undefined,
   }),
 );
 
 export async function handleMcp(request: Request) {
   const caller = await authorize(request);
-  return caller instanceof Response ? caller : handler.fetch(request, { authInfo: caller });
+  return caller instanceof Response
+    ? caller
+    : handler.fetch(request, { authInfo: caller });
 }
 ```
 
 You write `verifyAccessToken`, which checks a token with your sign-in system. The MCP library’s [authorization guide](https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization) shows how. Without `writer`, access is read-only. With it, the agent can also change an error’s state, and the name you pass is saved with each change.
 
-| Tool | What it does |
-| --- | --- |
-| `search_errors` | Finds errors by app, state, text, date, or the version that introduced them |
-| `get_error` | Returns the stack trace, causes, recent examples, and affected versions, systems, and pages |
-| `get_health` | Shows when the last error arrived and which reports were dropped |
-| `set_error_state` | Resolves, ignores, or reopens errors. Only for a `writer` |
+| Tool              | What it does                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `search_errors`   | Finds errors by app, state, text, date, or the version that introduced them                 |
+| `get_error`       | Returns the stack trace, causes, recent examples, and affected versions, systems, and pages |
+| `get_health`      | Shows when the last error arrived and which reports were dropped                            |
+| `set_error_state` | Resolves, ignores, or reopens errors. Only for a `writer`                                   |
 
 Connect an agent:
 
@@ -479,12 +497,12 @@ Each example has the error type, message, stack trace, page path, version, brows
 
 Source code is never stored, only file names, function names, and positions.
 
-| Data | Kept |
-| --- | --- |
-| Examples | The latest 50 per issue, for 90 days, and 20,000 in total |
-| Daily counts | 1 year |
-| Visitor hashes | 90 days, up to 1,000 per issue |
-| Issues | 1 year after they were last seen |
+| Data           | Kept                                                      |
+| -------------- | --------------------------------------------------------- |
+| Examples       | The latest 50 per issue, for 90 days, and 20,000 in total |
+| Daily counts   | 1 year                                                    |
+| Visitor hashes | 90 days, up to 1,000 per issue                            |
+| Issues         | 1 year after they were last seen                          |
 
 ## Limits
 

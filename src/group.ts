@@ -54,7 +54,9 @@ export function getFingerprint(report: Report): string {
         : [
             report.type,
             ...own.map((frame) => `${frame.file}|${frame.function ?? ""}`),
-            ...(own[0]?.function === undefined ? [normalizeMessage(report.message)] : []),
+            ...(own[0]?.function === undefined
+              ? [normalizeMessage(report.message)]
+              : []),
           ];
 
   return createHash("sha256")

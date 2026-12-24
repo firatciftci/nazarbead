@@ -1,4 +1,5 @@
-const PACKAGES = /^.*\/(?:checkouts|Pods|node_modules)\/(?:\.pnpm\/[^/]+\/node_modules\/)?/u;
+const PACKAGES =
+  /^.*\/(?:checkouts|Pods|node_modules)\/(?:\.pnpm\/[^/]+\/node_modules\/)?/u;
 
 /** Makes a path relative to the project, or marks it with a leading slash when it belongs to someone else. */
 export function sourcePath(path: string, root: string): string {

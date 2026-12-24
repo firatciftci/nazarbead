@@ -1,4 +1,10 @@
-import type { SymbolKey, Translated, TranslateRequest, WorkerRequest, WorkerResponse } from "./translate-worker.ts";
+import type {
+  SymbolKey,
+  Translated,
+  TranslateRequest,
+  WorkerRequest,
+  WorkerResponse,
+} from "./translate-worker.ts";
 import { Worker } from "node:worker_threads";
 import { WORKER_SOURCE } from "./translate-worker.generated.ts";
 
@@ -39,13 +45,21 @@ export function createTranslator(
     started.unref();
     started.on("message", (response: WorkerResponse) => {
       if ("id" in response) {
-        waiting.get(response.id)?.({ type: response.type, stack: response.stack });
+        waiting.get(response.id)?.({
+          type: response.type,
+          stack: response.stack,
+        });
         return;
       }
 
       void loadSymbols(response.key)
         .catch(() => null)
-        .then((data) => started.postMessage({ loaded: response.load, data } satisfies WorkerRequest));
+        .then((data) =>
+          started.postMessage({
+            loaded: response.load,
+            data,
+          } satisfies WorkerRequest),
+        );
     });
     started.on("error", () => {
       if (worker === started) {

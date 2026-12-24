@@ -19,14 +19,25 @@ export function withErrors<TEnvironment, THandler extends object>(
 ): THandler {
   const wrapped = { ...handler } as Record<string, unknown>;
   for (const name of HANDLERS) {
-    const entry = (handler as Record<string, unknown>)[name] as Entry | undefined;
+    const entry = (handler as Record<string, unknown>)[name] as
+      | Entry
+      | undefined;
     if (entry === undefined) {
       continue;
     }
 
-    wrapped[name] = async (input: { url?: string }, env: TEnvironment, context: Context) => {
+    wrapped[name] = async (
+      input: { url?: string },
+      env: TEnvironment,
+      context: Context,
+    ) => {
       try {
-        return await entry.call(handler, input as never, env as never, context as never);
+        return await entry.call(
+          handler,
+          input as never,
+          env as never,
+          context as never,
+        );
       } catch (error) {
         const described = describeError(error);
         const report: Report = cleanReport({
@@ -41,7 +52,10 @@ export function withErrors<TEnvironment, THandler extends object>(
           })),
           at: new Date().toISOString(),
           count: 1,
-          path: name === "fetch" && input.url !== undefined ? new URL(input.url).pathname : name,
+          path:
+            name === "fetch" && input.url !== undefined
+              ? new URL(input.url).pathname
+              : name,
           system: "Cloudflare Workers",
         });
         context.waitUntil(

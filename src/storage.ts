@@ -56,5 +56,9 @@ export type Storage = {
   save: (batch: Batch) => Promise<Array<SavedIssue>>;
   maintain: () => Promise<void>;
   /** Returns the gzip-compressed symbol file of one build. Without it, native stacks stay as they arrive. */
-  loadSymbols?: (app: string, format: SymbolFormat, build: string) => Promise<Uint8Array | null>;
+  loadSymbols?: (
+    app: string,
+    format: SymbolFormat,
+    build: string,
+  ) => Promise<Uint8Array | null>;
 };
