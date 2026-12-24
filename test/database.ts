@@ -8,6 +8,8 @@ export async function openTestDatabase() {
   const admin = new pg.Client(server);
   await admin.connect();
   await admin.query(`create database ${name}`);
+  const zone = new Date().getUTCHours() < 12 ? "Etc/GMT+12" : "Pacific/Kiritimati";
+  await admin.query(`alter database ${name} set timezone to '${zone}'`);
   const url = new URL(server);
   url.pathname = `/${name}`;
   const pool = new pg.Pool({ connectionString: url.href, max: 4 });

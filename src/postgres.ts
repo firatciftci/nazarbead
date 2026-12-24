@@ -176,6 +176,8 @@ const SAVE = `
     end as change
   from saved left join known on known.app = saved.app and known.fingerprint = saved.fingerprint`;
 
+const TODAY = "(now() at time zone 'UTC')::date";
+
 const TRIM = `
   delete from nazarbead.examples where id in (
     select id from (
@@ -188,9 +190,9 @@ const MAINTAIN = [
   `delete from nazarbead.examples where at < now() - interval '90 days'
     or id in (select id from nazarbead.examples order by id desc offset 20000)`,
   `delete from nazarbead.hourly_counts where hour < now() - interval '14 days'`,
-  `delete from nazarbead.daily_counts where day < current_date - 366`,
+  `delete from nazarbead.daily_counts where day < ${TODAY} - 366`,
   `delete from nazarbead.visitors where last_at < now() - interval '90 days'`,
-  `delete from nazarbead.dropped where day < current_date - 90`,
+  `delete from nazarbead.dropped where day < ${TODAY} - 90`,
   `delete from nazarbead.versions where first_at < now() - interval '1 year'`,
   `delete from nazarbead.issues where last_at < now() - interval '1 year'`,
 ];
@@ -237,7 +239,7 @@ export type PostgresStorage = Storage & {
 
 function days(alias: string) {
   return `array(
-    select coalesce(d.count, 0)::float8 from generate_series(current_date - 13, current_date, '1 day') as span(day)
+    select coalesce(d.count, 0)::float8 from generate_series(${TODAY} - 13, ${TODAY}, '1 day') as span(day)
     left join nazarbead.daily_counts d on d.issue_id = ${alias}.id and d.day = span.day::date order by span.day
   ) as days, (select count(*)::int from nazarbead.visitors v where v.issue_id = ${alias}.id) as people`;
 }
@@ -281,8 +283,8 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
     async save({ issues, dropped }: Batch) {
       if (dropped.length > 0) {
         await client.query(
-          `insert into nazarbead.dropped as d (app, reason, count)
-            select app, reason, count from jsonb_to_recordset($1::jsonb) as x(app text, reason text, count bigint)
+          `insert into nazarbead.dropped as d (day, app, reason, count)
+            select ${TODAY}, app, reason, count from jsonb_to_recordset($1::jsonb) as x(app text, reason text, count bigint)
             on conflict (app, day, reason) do update set count = d.count + excluded.count`,
           [JSON.stringify(dropped)],
         );
@@ -372,7 +374,7 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
         rows<{ lastAt: Date | null }>('select max(last_at) as "lastAt" from nazarbead.issues'),
         rows<{ app: string; reason: string; count: number }>(
           `select app, reason, sum(count)::float8 as count from nazarbead.dropped
-            where day > current_date - 7 group by 1, 2 order by 3 desc`,
+            where day > ${TODAY} - 7 group by 1, 2 order by 3 desc`,
         ),
       ]);
       return { lastAt: latest?.lastAt ?? null, dropped };
