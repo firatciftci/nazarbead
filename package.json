@@ -9,6 +9,8 @@
     "errors",
     "postgresql",
     "react",
+    "nextjs",
+    "tanstack-start",
     "react-native",
     "expo",
     "vue",
@@ -53,6 +55,18 @@
     "./react-native": {
       "types": "./dist/frameworks/react-native.d.ts",
       "default": "./dist/frameworks/react-native.js"
+    },
+    "./next": {
+      "types": "./dist/frameworks/next/server.d.ts",
+      "default": "./dist/frameworks/next/server.js"
+    },
+    "./next/config": {
+      "types": "./dist/frameworks/next/config.d.ts",
+      "default": "./dist/frameworks/next/config.js"
+    },
+    "./tanstack-start": {
+      "types": "./dist/frameworks/tanstack-start.d.ts",
+      "default": "./dist/frameworks/tanstack-start.js"
     },
     "./vue": {
       "types": "./dist/frameworks/vue.d.ts",

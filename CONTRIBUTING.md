@@ -75,8 +75,8 @@ Titles that start with `feat`, `fix`, `refactor`, `test`, `docs`, or `chore` als
 
 Only the maintainer makes releases, so don’t change the version in your pull request. Releases come from `main`:
 
-1. Run `pnpm release` and choose the version. It updates the version in `package.json` and the README, commits, tags, and pushes.
-2. The tag starts the Release workflow. It writes the GitHub release notes from the commit history, attaches the package to the release, and stages it on npm through trusted publishing, so no npm token is stored in the repository.
+1. Run `pnpm release` and choose the version. The command updates the version in `package.json` and the README. It then commits the change, creates a tag, and pushes both.
+2. Pushing the tag starts the Release workflow. It writes the GitHub release notes from the commit history and attaches the package to the release. It also stages the package on npm through trusted publishing, so no npm token is stored in the repository.
 3. Approve the staged version on npmjs.com to publish it.
 
 ## License

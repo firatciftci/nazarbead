@@ -1,4 +1,5 @@
-import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
+import type { TraceMap } from "@jridgewell/trace-mapping";
+import { FlattenMap, originalPositionFor } from "@jridgewell/trace-mapping";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, sep } from "node:path";
 import process from "node:process";
@@ -47,7 +48,7 @@ async function loadMap(path: string): Promise<TraceMap | null> {
   }
 
   const loading = readFile(path, "utf8")
-    .then((json) => new TraceMap(json))
+    .then((json) => FlattenMap(json))
     .catch(() => null);
   maps.set(path, loading);
   const oldest = maps.keys().next();
@@ -80,7 +81,8 @@ function getMapPath(
 
 function cleanSource(source: string): string {
   return source
-    .replace(/^(?:\w+:\/\/)?(?:\.{0,2}\/)+/u, "")
+    .replace(/^webpack:\/\/next\//u, "node_modules/next/")
+    .replace(/^(?:\w+:\/\/)?(?:\.{0,2}\/)+(?:\[project\]\/)?/u, "")
     .replace(
       /^.*node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?/u,
       "node_modules/",
@@ -162,7 +164,7 @@ function openSymbols(format: SymbolFormat, data: Uint8Array): Symbols {
       return { format, mapping: openR8Mapping(content) };
     }
     case "source-map": {
-      return { format, map: new TraceMap(content.toString()) };
+      return { format, map: FlattenMap(content.toString()) };
     }
   }
 }

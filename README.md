@@ -122,6 +122,160 @@ Requires React 19. `createRootOptions` also works with `hydrateRoot`. When a fra
 </ErrorBoundary>
 ```
 
+### Next.js
+
+Keep the tracker from [step 1](#set-up) in `lib/errors.ts`. Then report errors from pages, route handlers, server actions, and the proxy:
+
+```ts
+// instrumentation.ts
+import type { Instrumentation } from "next";
+
+export const onRequestError: Instrumentation.onRequestError = async (
+  error,
+  request,
+) => {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { createRequestErrorHandler } = await import("nazarbead/next");
+    const { tracker } = await import("./lib/errors");
+    createRequestErrorHandler(tracker)(error, request);
+  }
+};
+```
+
+Set up a route to receive errors from browsers. Next.js never serves folders whose names start with `_`, so the route can’t be `/__errors`:
+
+```ts
+// app/api/errors/route.ts
+import { createErrorsRoute } from "nazarbead/next";
+import { tracker } from "../../../lib/errors";
+
+export const POST = createErrorsRoute(tracker);
+```
+
+Start the browser tracker and import it in `instrumentation-client.ts` so that it runs before your app does:
+
+```ts
+// lib/errors.client.ts
+import { startBrowserTracker } from "nazarbead/browser";
+
+export const tracker =
+  typeof window === "undefined"
+    ? null
+    : startBrowserTracker({
+        app: "shop",
+        version: process.env.NEXT_PUBLIC_GIT_COMMIT ?? "dev",
+        endpoint: "/api/errors",
+      });
+```
+
+Next.js catches errors in components, so report them from `app/error.tsx` and `app/global-error.tsx`:
+
+```tsx
+"use client";
+
+import { useEffect } from "react";
+import { tracker } from "../lib/errors.client";
+
+export default function ErrorPage({ error }: { error: Error }) {
+  useEffect(() => tracker?.capture(error), [error]);
+  return <p>Something went wrong.</p>;
+}
+```
+
+The tracker skips errors that came from the server, because the server has already recorded them.
+
+Finally, build source maps and keep them out of the public folder. Set `mapsDirectory` to the folder that holds the maps, and deploy that folder with your app:
+
+```ts
+// next.config.ts
+import { withPrivateSourceMaps } from "nazarbead/next/config";
+
+export default withPrivateSourceMaps(
+  { serverExternalPackages: ["nazarbead"] },
+  { to: "maps" },
+);
+```
+
+On a serverless host, a function can stop before its errors are saved. Use your host’s `waitUntil` function, such as the one in `@vercel/functions`. Pass it to both `createRequestErrorHandler(tracker, { waitUntil })` and `createErrorsRoute(tracker, { waitUntil })`.
+
+Errors in the Edge runtime are not recorded.
+
+### TanStack Start
+
+TanStack Start catches errors in several places, so add a few lines of code in each one.
+
+First, receive errors from browsers and record errors in server routes and server functions:
+
+```ts
+// src/start.ts
+import { createSerializationAdapter } from "@tanstack/react-router";
+import { createMiddleware, createStart } from "@tanstack/react-start";
+import {
+  createFunctionMiddleware,
+  createRequestMiddleware,
+  serverErrors,
+} from "nazarbead/tanstack-start";
+import { tracker } from "./errors.server";
+
+const requests = createMiddleware().server(createRequestMiddleware(tracker));
+const functions = createMiddleware({ type: "function" }).server(
+  createFunctionMiddleware(tracker),
+);
+
+export const startInstance = createStart(() => ({
+  requestMiddleware: [requests],
+  functionMiddleware: [functions],
+  serializationAdapters: [createSerializationAdapter(serverErrors)],
+}));
+```
+
+`serverErrors` marks the errors that the server sends to the browser, so that they aren’t recorded twice.
+
+Next, record errors in loaders:
+
+```ts
+// src/server.ts
+import {
+  createStartHandler,
+  defaultStreamHandler,
+} from "@tanstack/react-start/server";
+import { createServerEntry } from "@tanstack/react-start/server-entry";
+import { captureLoaderErrors } from "nazarbead/tanstack-start";
+import { tracker } from "./errors.server";
+
+export default createServerEntry({
+  fetch: createStartHandler(captureLoaderErrors(tracker, defaultStreamHandler)),
+});
+```
+
+In the browser, report the errors that the router catches:
+
+```ts
+// src/router.tsx
+import { createRouter } from "@tanstack/react-router";
+import { startBrowserTracker } from "nazarbead/browser";
+import { routeTree } from "./routeTree.gen";
+
+const tracker =
+  typeof window === "undefined"
+    ? null
+    : startBrowserTracker({
+        app: "shop",
+        version: import.meta.env.VITE_GIT_COMMIT ?? "dev",
+      });
+
+export function getRouter() {
+  return createRouter({
+    routeTree,
+    defaultOnCatch: (error) => tracker?.capture(error),
+  });
+}
+```
+
+For readable stack traces, add `privateSourceMaps({ to: "dist/maps" })` from `nazarbead/vite` to your Vite plugins, and set `mapsDirectory` to the same folder.
+
+If a component fails only while the server renders it, the error isn’t recorded, because React tries to render the component again in the browser.
+
 ### React Native and Expo
 
 ```ts

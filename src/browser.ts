@@ -59,7 +59,15 @@ export function createReporter({
     capture(error, details = {}) {
       try {
         if (typeof error === "object" && error !== null) {
-          if (seen.has(error) || (error as Error).name === "AbortError") {
+          const { name, digest } = error as {
+            name?: unknown;
+            digest?: unknown;
+          };
+          if (
+            name === "AbortError" ||
+            typeof digest === "string" ||
+            seen.has(error)
+          ) {
             return;
           }
 
