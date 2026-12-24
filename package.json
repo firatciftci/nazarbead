@@ -1,6 +1,6 @@
 {
   "name": "nazarbead",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Error tracking without a separate service: a library that runs in your app and keeps errors in your own PostgreSQL database.",
   "keywords": [
     "error-tracking",

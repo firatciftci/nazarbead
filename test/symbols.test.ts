@@ -234,7 +234,7 @@ test("the latest 10 versions of each app and format are kept", async () => {
 
 test("the command explains what is wrong and never prints the database address", async () => {
   await using database = await openTestDatabase();
-  assert.match(runCli(database, "/", "--app", "x").stderr, /^Usage: /u);
+  assert.match(runCli(database, "/", "--app", "x").stderr, /^Usage:\s/u);
   const result = runCli(database, "/", "--app", "x", "--version", "1", fixture("r8/Shop.java"));
   assert.equal(result.status, 1);
   assert.match(result.stderr, /is not a dSYM/u);

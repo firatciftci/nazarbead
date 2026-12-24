@@ -260,6 +260,14 @@ In your app’s privacy manifest and in App Store Connect, declare crash data. I
 
 ## Android
 
+The library isn’t on Maven Central yet. Until it is, clone this repository next to your app and add it to `settings.gradle.kts`:
+
+```kotlin
+includeBuild("../nazarbead/android")
+```
+
+Then add the library to your app’s `build.gradle.kts`:
+
 ```kotlin
 dependencies {
     implementation("io.github.firatciftci:nazarbead:0.4.0")
