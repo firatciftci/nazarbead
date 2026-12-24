@@ -19,9 +19,17 @@ You need the Node.js version in `.node-version`, pnpm, and a local PostgreSQL se
 ```sh
 pnpm install
 pnpm build
-pnpm check
-pnpm test
 ```
+
+| Command           | What it does                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `pnpm build`      | Builds the package into `dist` and checks it with publint and Are the Types Wrong? |
+| `pnpm check`      | Checks types                                                                       |
+| `pnpm lint`       | Runs knip and ESLint                                                               |
+| `pnpm lint:fix`   | Runs knip and ESLint and applies their fixes                                       |
+| `pnpm format`     | Checks formatting with oxfmt                                                       |
+| `pnpm format:fix` | Formats every file with oxfmt                                                      |
+| `pnpm test`       | Runs the tests                                                                     |
 
 The tests create temporary databases on `postgres://postgres@localhost:5432/postgres` and drop them afterward. To use another server, set `NAZARBEAD_TEST_SERVER`.
 
@@ -42,6 +50,7 @@ The tests create temporary databases on `postgres://postgres@localhost:5432/post
 ## Opening a pull request
 
 - Keep each pull request to one change, with tests.
+- Run `pnpm check`, `pnpm lint`, `pnpm format`, and `pnpm test` before you push. CI runs them too, along with the Swift and Kotlin tests.
 - Title it in the [Conventional Commits](https://www.conventionalcommits.org) style: a type, an optional scope, then a short imperative summary, such as `fix(vue): keep the previous error handler`. Pull requests are always squash-merged, so the title becomes the commit message on `main`. A check fails until the title starts with one of these types:
 
   | Type       | Use it for                                   |
@@ -60,7 +69,15 @@ The tests create temporary databases on `postgres://postgres@localhost:5432/post
 
   Add `!` after the type or scope (`feat!: …`) for a change that breaks existing code or stored data.
 
-The maintainer makes releases, so don’t change the version in your pull request.
+Titles that start with `feat`, `fix`, `refactor`, `test`, `docs`, or `chore` also appear in the release notes.
+
+## Releasing
+
+Only the maintainer makes releases, so don’t change the version in your pull request. Releases come from `main`:
+
+1. Run `pnpm release` and choose the version. It updates the version in `package.json` and the README, commits, tags, and pushes.
+2. The tag starts the Release workflow. It writes the GitHub release notes from the commit history, attaches the package to the release, and stages it on npm through trusted publishing, so no npm token is stored in the repository.
+3. Approve the staged version on npmjs.com to publish it.
 
 ## License
 
