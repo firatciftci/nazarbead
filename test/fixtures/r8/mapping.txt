@@ -1,0 +1,24 @@
+# compiler: R8
+# compiler_version: 8.0.35
+# common_typos_disable
+# {"id":"com.android.tools.r8.mapping","version":"2.1"}
+# pg_map_id: 4aa1650
+# pg_map_hash: SHA-256 4aa16501fb5adc34f669ca913cf789caaac62f7062687bd6849690931e3c321a
+com.example.shop.Shop -> com.example.shop.Shop:
+# {"id":"sourceFile","fileName":"Shop.java"}
+    1:1:void main(java.lang.String[]):49:49 -> main
+    2:2:void com.example.shop.Shop$Checkout.pay(int):41:41 -> main
+    2:2:void main(java.lang.String[]):51 -> main
+    3:3:int com.example.shop.Shop$Cart.readPrice(int):20:20 -> main
+    3:3:int com.example.shop.Shop$Cart.readTotal(int):26 -> main
+    3:3:void com.example.shop.Shop$Checkout.pay(int):41 -> main
+    3:3:void main(java.lang.String[]):51 -> main
+    4:6:void com.example.shop.Shop$Checkout.pay(int):41:43 -> main
+    4:6:void main(java.lang.String[]):51 -> main
+com.example.shop.Shop$Cart -> com.example.shop.Shop$Cart:
+# {"id":"sourceFile","fileName":"Shop.java"}
+com.example.shop.Shop$CartException -> com.example.shop.a:
+# {"id":"sourceFile","fileName":"Shop.java"}
+    1:1:void <init>(java.lang.String,java.lang.Throwable):8:8 -> <init>
+com.example.shop.Shop$Checkout -> com.example.shop.Shop$Checkout:
+# {"id":"sourceFile","fileName":"Shop.java"}

@@ -6,3 +6,4 @@ dist/
 build/
 .gradle/
 src/translate-worker.generated.ts
+.kotlin/

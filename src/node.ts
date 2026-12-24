@@ -1,5 +1,5 @@
-import type { Cause, Report } from "./report.ts";
-import type { Batch, SavedIssue, Storage, StoredReport } from "./storage.ts";
+import type { Cause, Platform, Report } from "./report.ts";
+import type { Batch, SavedIssue, Storage, StoredReport, SymbolFormat } from "./storage.ts";
 import { createHmac } from "node:crypto";
 import { release, type } from "node:os";
 import { cleanReport } from "./clean.ts";
@@ -17,6 +17,11 @@ const PER_MINUTE = 60;
 const MAX_ADDRESSES = 10_000;
 const MAINTENANCE = 3_600_000;
 const EXAMPLES_PER_BATCH = 5;
+const SYMBOL_FORMATS: Partial<Record<Platform, SymbolFormat>> = {
+  ios: "apple",
+  android: "r8",
+  "react-native": "source-map",
+};
 
 type Waiting = { report: Report; visitor?: string; user?: string; isOwnVersion: boolean };
 
@@ -100,7 +105,9 @@ export function createTracker({
   onSaved,
 }: TrackerOptions): Tracker {
   const apps = new Set([app, ...acceptedApps]);
-  const translator = createTranslator();
+  const translator = createTranslator(async ({ app: owner, format, build }) =>
+    (await storage.loadSymbols?.(owner, format, build)) ?? null,
+  );
   const seen = new WeakSet<object>();
   const dropped = new Map<string, number>();
   const system = `${type()} ${release()}, Node.js ${process.versions.node}`;
@@ -134,24 +141,28 @@ export function createTracker({
 
   async function translate(entry: Waiting): Promise<Waiting> {
     const { report, isOwnVersion } = entry;
-    if (!isOwnVersion) {
+    const format = SYMBOL_FORMATS[report.platform];
+    if (!isOwnVersion && format === undefined) {
       return entry;
     }
 
     const options = {
       isBrowser: report.platform === "browser",
       mapsDirectory: mapsDirectory ?? null,
+      symbols: format === undefined ? null : { app: report.app, version: report.version, format },
     };
-    const [stack, ...causes] = await Promise.all([
-      translator.translate({ ...options, stack: report.stack }),
-      ...(report.causes ?? []).map(async (cause): Promise<Cause> => ({
-        ...cause,
-        stack: await translator.translate({ ...options, stack: cause.stack }),
-      })),
+    const [error, causes] = await Promise.all([
+      translator.translate({ ...options, type: report.type, stack: report.stack }),
+      Promise.all(
+        (report.causes ?? []).map(async (cause): Promise<Cause> => ({
+          ...cause,
+          ...(await translator.translate({ ...options, type: cause.type, stack: cause.stack })),
+        })),
+      ),
     ]);
     return {
       ...entry,
-      report: { ...report, stack: stack ?? [], ...(causes.length > 0 ? { causes } : {}) },
+      report: { ...report, ...error, ...(causes.length > 0 ? { causes } : {}) },
     };
   }
 

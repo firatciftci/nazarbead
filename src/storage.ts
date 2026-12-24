@@ -2,6 +2,8 @@ import type { Platform, Report } from "./report.ts";
 
 export type IssueState = "open" | "resolved" | "ignored";
 
+export type SymbolFormat = "apple" | "r8" | "source-map";
+
 export type StoredReport = Report & { user?: string; outdated?: boolean };
 
 export type Batch = {
@@ -53,4 +55,6 @@ export type Storage = {
   registerVersion: (app: string, version: string) => Promise<void>;
   save: (batch: Batch) => Promise<Array<SavedIssue>>;
   maintain: () => Promise<void>;
+  /** Returns the gzip-compressed symbol file of one build. Without it, native stacks stay as they arrive. */
+  loadSymbols?: (app: string, format: SymbolFormat, build: string) => Promise<Uint8Array | null>;
 };

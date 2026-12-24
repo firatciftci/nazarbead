@@ -5,6 +5,7 @@ import type {
   SavedIssue,
   Storage,
   StoredReport,
+  SymbolFormat,
 } from "./storage.ts";
 
 export type PostgresClient = {
@@ -85,7 +86,13 @@ const MIGRATIONS = [
     primary key (app, day, reason)
   );
   `,
+  `
+  alter table nazarbead.symbol_files drop constraint symbol_files_pkey;
+  alter table nazarbead.symbol_files add primary key (app, format, build);
+  `,
 ];
+
+const KEPT_SYMBOL_VERSIONS = 10;
 
 const ISSUE_COLUMNS = `
   i.id::text, i.app, i.platform, i.type, i.message, i.culprit, i.state,
@@ -221,6 +228,14 @@ export type IssueDetails = ListedIssue & {
   examples: Array<IssueExample>;
 };
 
+export type SymbolFile = {
+  app: string;
+  version: string;
+  build: string;
+  format: SymbolFormat;
+  data: Uint8Array;
+};
+
 export type Spike = SavedIssue & { count: number };
 
 export type PostgresStorage = Storage & {
@@ -235,6 +250,8 @@ export type PostgresStorage = Storage & {
     dropped: Array<{ app: string; reason: string; count: number }>;
   }>;
   forgetUser: (user: string) => Promise<void>;
+  /** Saves gzip-compressed symbol files and removes all but the app's latest 10 versions of the same format. */
+  saveSymbols: (file: SymbolFile) => Promise<void>;
 };
 
 function days(alias: string) {
@@ -378,6 +395,28 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
         ),
       ]);
       return { lastAt: latest?.lastAt ?? null, dropped };
+    },
+    async loadSymbols(app, format, build) {
+      const [file] = await rows<{ data: Uint8Array }>(
+        "select data from nazarbead.symbol_files where app = $1 and format = $2 and build = $3",
+        [app, format, build],
+      );
+      return file?.data ?? null;
+    },
+    async saveSymbols({ app, version, build, format, data }) {
+      await client.query(
+        `insert into nazarbead.symbol_files (app, version, build, format, data) values ($1, $2, $3, $4, $5)
+          on conflict (app, format, build) do update
+          set version = excluded.version, data = excluded.data, created_at = now()`,
+        [app, version, build, format, data],
+      );
+      await client.query(
+        `delete from nazarbead.symbol_files where app = $1 and format = $2 and version not in (
+          select version from nazarbead.symbol_files where app = $1 and format = $2
+          group by version order by max(created_at) desc limit ${KEPT_SYMBOL_VERSIONS}
+        )`,
+        [app, format],
+      );
     },
     async forgetUser(user) {
       await client.query("update nazarbead.examples set user_id = null where user_id = $1", [user]);

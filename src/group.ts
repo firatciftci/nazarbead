@@ -1,4 +1,4 @@
-import type { Report } from "./report.ts";
+import type { Frame, Report } from "./report.ts";
 import { createHash } from "node:crypto";
 
 export const GROUPING_VERSION = 1;
@@ -15,13 +15,42 @@ export function normalizeMessage(message: string): string {
     .slice(0, 300);
 }
 
+/** Recognizes names that change with every build: untranslated addresses, and names shortened by R8. */
+function isUnstable({ file, function: called }: Frame): boolean {
+  return (
+    /^[\da-f][\da-f-]{7,}\+\d+$/iu.test(called ?? "") ||
+    /^(?:SourceFile|Unknown Source|r8-map-id-\w+)$/u.test(file)
+  );
+}
+
+function describeUnstable(stack: Array<Frame>): Array<string> {
+  const steps: Array<string> = [];
+  for (const frame of stack.slice(0, FRAMES * 2)) {
+    const step = !isUnstable(frame)
+      ? `${frame.file}|${frame.function ?? ""}`
+      : /\+\d+$/u.test(frame.function ?? "")
+        ? frame.file
+        : "";
+    if (step !== steps.at(-1)) {
+      steps.push(step);
+    }
+  }
+
+  return steps;
+}
+
 export function getFingerprint(report: Report): string {
-  const own = report.stack.filter((frame) => frame.own === true).slice(0, FRAMES);
+  const all = report.stack.filter((frame) => frame.own === true);
+  const own = all.filter((frame) => !isUnstable(frame)).slice(0, FRAMES);
   const parts =
     report.group !== undefined
       ? ["group", report.group]
       : own.length === 0
-        ? [report.type, normalizeMessage(report.message)]
+        ? [
+            report.type,
+            normalizeMessage(report.message),
+            ...(all.length === 0 ? [] : describeUnstable(report.stack)),
+          ]
         : [
             report.type,
             ...own.map((frame) => `${frame.file}|${frame.function ?? ""}`),

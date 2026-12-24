@@ -1,0 +1,149 @@
+Shop.dSYM [arm64, 0.001962 seconds]:
+    4F70D497-5C18-331A-917E-2AA36B7BA5D5 Shop.dSYM/Contents/Resources/DWARF/Shop [dSYM_v3, FaultedFromDisk, Found-dSYM]  
+        0x0000000000000000 (0x100000000) __PAGEZERO SEGMENT
+        0x0000000100000000 (  0x4000) __TEXT SEGMENT
+            0x0000000100000000 (   0x7b8) MACH_HEADER
+            0x00000001000007b8 (   0x1e8) __TEXT __text
+                0x00000001000007b8 (     0x4) Cart.prices.getter [FUNC, OMIT-FP, PEXT, LENGTH, NameNList, MangledNameNList, Merged, NList, Dwarf] 
+                    0x00000001000007b8 (     0x4) /<compiler-generated>:0
+                0x00000001000007bc (    0x4c) Cart.readTotal(_:) [FUNC, OMIT-FP, PEXT, LENGTH, NameNList, MangledNameNList, Merged, NList, Dwarf] 
+                    0x00000001000007bc (     0x4) /work/Cart.swift:7
+                    0x00000001000007dc (     0x8) /work/Cart.swift:8
+                    0x00000001000007ec (    0x10) /work/Cart.swift:10
+                    0x00000001000007c0 (     0x4) specialized IndexingIterator.next() [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000007c0 (     0x4) /work/Cart.swift:7
+                        0x00000001000007c0 (    0x1c) /<compiler-generated>:0
+                    0x00000001000007c4 (    0x18) Cart.readPrice(_:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000007c0 (    0x1c) /<compiler-generated>:0
+                        0x00000001000007c4 (    0x18) /work/Cart.swift:8
+                    0x00000001000007c4 (    0x18) specialized Array.subscript.getter [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000007c4 (    0x18) /work/Cart.swift:15
+                    0x00000001000007c4 (     0x4) specialized Array._checkSubscript(_:wasNativeTypeChecked:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000007c4 (     0x4) /<compiler-generated>:0
+                    0x00000001000007c8 (     0x8) specialized Array._checkSubscript(_:wasNativeTypeChecked:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000007c8 (     0x8) /<compiler-generated>:0
+                    0x00000001000007d4 (     0x8) specialized Array._getElement(_:wasNativeTypeChecked:matchingSubscriptCheck:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000007d4 (     0x8) /<compiler-generated>:0
+                    0x00000001000007e4 (     0x8) specialized IndexingIterator.next() [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000007e4 (     0x8) /work/Cart.swift:7
+                    0x00000001000007e4 (     0x4) protocol witness for static Equatable.== infix(_:_:) in conformance Int [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000007e4 (     0x4) /<compiler-generated>:0
+                        0x00000001000007e4 (     0x8) /<compiler-generated>:0
+                    0x00000001000007fc (     0x4) Swift runtime failure: arithmetic overflow [FUNC, INLINED, LENGTH, NameDwarf, MangledNameDwarf, Dwarf] 
+                        0x00000001000007fc (     0x4) /work/Cart.swift:8
+                        0x00000001000007fc (     0xc) /<compiler-generated>:0
+                    0x0000000100000800 (     0x4) Swift runtime failure: Range requires lowerBound <= upperBound [FUNC, INLINED, LENGTH, NameDwarf, MangledNameDwarf, Dwarf] 
+                        0x00000001000007fc (     0xc) /<compiler-generated>:0
+                        0x0000000100000800 (     0x4) /work/Cart.swift:7
+                    0x0000000100000804 (     0x4) Cart.readPrice(_:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000007fc (     0xc) /<compiler-generated>:0
+                        0x0000000100000804 (     0x4) /work/Cart.swift:8
+                    0x0000000100000804 (     0x4) specialized Array.subscript.getter [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x0000000100000804 (     0x4) /work/Cart.swift:15
+                    0x0000000100000804 (     0x4) specialized Array._checkSubscript(_:wasNativeTypeChecked:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x0000000100000804 (     0x4) /<compiler-generated>:0
+                    0x0000000100000804 (     0x4) Swift runtime failure: Index out of range [FUNC, INLINED, LENGTH, NameDwarf, MangledNameDwarf, Dwarf] 
+                        0x0000000100000804 (     0x4) /<compiler-generated>:0
+                0x0000000100000808 (     0x4) Cart.init(prices:) [FUNC, OMIT-FP, PEXT, LENGTH, NameNList, MangledNameNList, Merged, NList, Dwarf] 
+                    0x0000000100000808 (     0x4) /work/Cart.swift:0
+                0x000000010000080c (     0x4) static Shop.pay(_:_:) [FUNC, OMIT-FP, PEXT, LENGTH, NameNList, MangledNameNList, Merged, NList, Dwarf] 
+                    0x000000010000080c (     0x4) /<compiler-generated>:0
+                0x0000000100000810 (     0xc) static Shop.main() [FUNC, PEXT, NameNList, MangledNameNList, NList] 
+                0x000000010000081c (     0xc) static Shop.$main() [FUNC, PEXT, NameNList, MangledNameNList, NList] 
+                0x0000000100000828 (    0x38) static Shop.main() [FUNC, NameNList, MangledNameNList, NList] 
+                0x0000000100000860 (    0x40) main [FUNC, EXT, LENGTH, NameNList, MangledNameNList, Merged, NList, Dwarf] 
+                    0x0000000100000860 (     0xc) /work/Cart.swift:0
+                    0x000000010000086c (     0x8) static Shop.$main() [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x000000010000086c (     0x8) /work/Cart.swift:0
+                    0x000000010000086c (     0x8) static Shop.main() [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x000000010000086c (     0x8) /<compiler-generated>:19
+                        0x000000010000086c (     0x4) /work/Cart.swift:27
+                    0x0000000100000870 (     0x4) specialized Array.count.getter [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x0000000100000870 (     0x4) /work/Cart.swift:27
+                    0x0000000100000870 (     0x4) specialized Array._getCount() [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x0000000100000870 (     0x4) /<compiler-generated>:0
+                    0x0000000100000870 (     0x4) specialized _ArrayBuffer.immutableCount.getter [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x0000000100000870 (     0x4) /<compiler-generated>:0
+                        0x0000000100000870 (     0x8) /<compiler-generated>:0
+                    0x0000000100000878 (    0x14) static Shop.$main() [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x0000000100000878 (    0x14) /work/Cart.swift:0
+                    0x0000000100000878 (    0x14) static Shop.main() [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x0000000100000878 (    0x14) /<compiler-generated>:19
+                        0x0000000100000878 (     0x8) /work/Cart.swift:27
+                    0x0000000100000880 (     0xc) static Shop.pay(_:_:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x0000000100000880 (     0xc) /work/Cart.swift:27
+                        0x0000000100000880 (    0x20) /<compiler-generated>:0
+                    0x000000010000089c (     0x4) static Shop.$main() [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x000000010000089c (     0x4) /work/Cart.swift:0
+                    0x000000010000089c (     0x4) static Shop.main() [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x000000010000089c (     0x4) /<compiler-generated>:19
+                    0x000000010000089c (     0x4) Swift runtime failure: arithmetic overflow [FUNC, INLINED, LENGTH, NameDwarf, MangledNameDwarf, Dwarf] 
+                        0x0000000100000880 (    0x20) /<compiler-generated>:0
+                        0x000000010000089c (     0x4) /work/Cart.swift:27
+                0x00000001000008a0 (    0x90) specialized static Shop.pay(_:_:) [FUNC, PEXT, LENGTH, NameNList, MangledNameNList, Merged, NList, Dwarf] 
+                    0x00000001000008a0 (    0x18) /work/Cart.swift:22
+                    0x00000001000008e8 (    0x1c) /work/Cart.swift:23
+                    0x0000000100000904 (    0x18) /work/Cart.swift:23
+                    0x000000010000091c (    0x14) /<compiler-generated>:0
+                    0x00000001000008b8 (    0x30) specialized _allocateUninitializedArray<A>(_:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000008b8 (    0x30) /work/Cart.swift:23
+                        0x00000001000008b8 (    0x30) /<compiler-generated>:0
+                    0x00000001000008e0 (     0x8) specialized static Array._adoptStorage(_:count:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000008e0 (     0x8) /<compiler-generated>:0
+                    0x00000001000008e0 (     0x8) specialized _ContiguousArrayBuffer.init(count:storage:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000008e0 (     0x8) /<compiler-generated>:0
+                    0x00000001000008e0 (     0x8) specialized _ContiguousArrayBuffer._initStorageHeader(count:capacity:) [FUNC, INLINED, LENGTH, NameDwarfMIPSLinkage, MangledNameDwarfMIPSLinkage, Dwarf] 
+                        0x00000001000008e0 (     0x8) /<compiler-generated>:0
+                0x0000000100000930 (    0x10) type metadata accessor for Cart [FUNC, OMIT-FP, PEXT, LENGTH, NameNList, MangledNameNList, Merged, NList, Dwarf] 
+                    0x0000000100000930 (    0x10) /<compiler-generated>:0
+                0x0000000100000940 (    0x10) type metadata accessor for Shop [FUNC, OMIT-FP, PEXT, LENGTH, NameNList, MangledNameNList, Merged, NList, Dwarf] 
+                    0x0000000100000940 (    0x10) /<compiler-generated>:0
+                0x0000000100000950 (    0x50) __swift_instantiateConcreteTypeFromMangledNameV2 [FUNC, PEXT, LENGTH, NameNList, MangledNameNList, Merged, NList, Dwarf] 
+                    0x0000000100000950 (    0x50) /<compiler-generated>:0
+            0x00000001000009a0 (    0x54) __TEXT __stubs
+            0x0000000100000a00 (    0x2a) __TEXT __const
+                0x0000000100000a20 (     0x8) mangled name ref for type metadata for _ContiguousArrayStorage<Any> [PEXT, NameNList, MangledNameNList, NList] 
+                0x0000000100000a28 (     0x2) __swift_reflection_version [PEXT, NameNList, MangledNameNList, NList] 
+            0x0000000100000a2c (     0x8) __TEXT __swift5_entry
+            0x0000000100000a34 (    0x44) __TEXT __constg_swiftt
+                0x0000000100000a34 (     0xc) module descriptor  [PEXT, NameNList, MangledNameNList, NList] 
+                0x0000000100000a40 (    0x1c) nominal type descriptor for Cart [PEXT, NameNList, MangledNameNList, NList] 
+                0x0000000100000a5c (    0x1c) nominal type descriptor for Shop [PEXT, NameNList, MangledNameNList, NList] 
+            0x0000000100000a78 (    0x1e) __TEXT __swift5_typeref
+                0x0000000100000a78 (     0x6) symbolic _____ 4Shop4CartV [PEXT, NameNList, MangledNameNList, NList] 
+                0x0000000100000a7e (     0x8) symbolic SaySiG [PEXT, NameNList, MangledNameNList, NList] 
+                0x0000000100000a86 (     0x6) symbolic _____ 4ShopAAO [PEXT, NameNList, MangledNameNList, NList] 
+                0x0000000100000a8c (     0xa) symbolic _____yypG s23_ContiguousArrayStorageC [PEXT, NameNList, MangledNameNList, NList] 
+            0x0000000100000a96 (     0x7) __TEXT __swift5_reflstr
+            0x0000000100000aa0 (    0x2c) __TEXT __swift5_fieldmd
+                0x0000000100000aa0 (    0x1c) reflection metadata field descriptor Cart [NameNList, MangledNameNList, NList] 
+                0x0000000100000abc (    0x10) reflection metadata field descriptor Shop [NameNList, MangledNameNList, NList] 
+            0x0000000100000acc (     0x8) __TEXT __swift5_types
+            0x0000000100000ad4 (    0x70) __TEXT __unwind_info
+        0x0000000100004000 (  0x4000) __DATA_CONST SEGMENT
+            0x0000000100004000 (    0xd8) __DATA_CONST __const
+                0x0000000100004000 (    0x30) outlined read-only object #0 of static Shop.main() [NameNList, MangledNameNList, NList] 
+                0x0000000100004030 (    0x30) outlined read-only object #0 of static Shop.$main() [NameNList, MangledNameNList, NList] 
+                0x0000000100004060 (    0x30) mainTv_r [NameNList, MangledNameNList, NList] 
+                0x0000000100004090 (    0x10) full type metadata for Cart [NameNList, MangledNameNList, NList] 
+                0x00000001000040a0 (    0x18) type metadata for Cart [PEXT, NameNList, MangledNameNList, NList] 
+                0x00000001000040b8 (    0x10) full type metadata for Shop [NameNList, MangledNameNList, NList] 
+                0x00000001000040c8 (    0x10) type metadata for Shop [PEXT, NameNList, MangledNameNList, NList] 
+            0x00000001000040d8 (     0x8) __DATA_CONST __objc_imageinfo
+            0x00000001000040e0 (    0x48) __DATA_CONST __got
+        0x0000000100008000 (  0x4000) __DATA SEGMENT
+            0x0000000100008000 (     0x8) __DATA __data
+                0x0000000100008000 (     0x8) demangling cache variable for type metadata for _ContiguousArrayStorage<Any> [PEXT, NameNList, MangledNameNList, NList] 
+        0x000000010000c000 (  0x1000) __LINKEDIT SEGMENT
+        0x000000010000d000 (  0x2000) __DWARF SEGMENT
+            0x000000010000d000 (   0x119) __DWARF __debug_line
+            0x000000010000d119 (   0x45c) __DWARF __debug_info
+            0x000000010000d575 (    0x40) __DWARF __debug_aranges
+            0x000000010000d5b5 (    0x68) __DWARF __debug_rnglists
+            0x000000010000d61d (    0x6e) __DWARF __debug_loclists
+            0x000000010000d68b (    0xc0) __DWARF __debug_addr
+            0x000000010000d74b (   0x344) __DWARF __debug_abbrev
+            0x000000010000da8f (   0xd5e) __DWARF __debug_str
+            0x000000010000e7ed (   0x188) __DWARF __debug_str_offs
+            0x000000010000e975 (    0xca) __DWARF __debug_line_str
+            0x000000010000ea40 (   0x4a0) __DWARF __debug_names

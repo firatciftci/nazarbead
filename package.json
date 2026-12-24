@@ -87,6 +87,9 @@
       "default": "./dist/sentry.js"
     }
   },
+  "bin": {
+    "nazarbead": "./dist/cli.js"
+  },
   "files": [
     "dist"
   ],
@@ -123,10 +126,14 @@
     "node": ">=22.18"
   },
   "peerDependencies": {
+    "pg": ">=8",
     "react": ">=19",
     "vue": ">=3.4"
   },
   "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    },
     "react": {
       "optional": true
     },

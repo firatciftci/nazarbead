@@ -1,5 +1,4 @@
-import type { Frame } from "./report.ts";
-import type { TranslateRequest } from "./translate-worker.ts";
+import type { SymbolKey, Translated, TranslateRequest, WorkerRequest, WorkerResponse } from "./translate-worker.ts";
 import { Worker } from "node:worker_threads";
 import { WORKER_SOURCE } from "./translate-worker.generated.ts";
 
@@ -7,12 +6,14 @@ const IDLE = 60_000;
 const TIMEOUT = 10_000;
 
 export type Translator = {
-  translate: (request: Omit<TranslateRequest, "id">) => Promise<Array<Frame>>;
+  translate: (request: Omit<TranslateRequest, "id">) => Promise<Translated>;
   close: () => Promise<void>;
 };
 
-export function createTranslator(): Translator {
-  const waiting = new Map<number, (stack: Array<Frame> | null) => void>();
+export function createTranslator(
+  loadSymbols: (key: SymbolKey) => Promise<Uint8Array | null>,
+): Translator {
+  const waiting = new Map<number, (translated: Translated | null) => void>();
   let worker: Worker | null = null;
   let idle: NodeJS.Timeout | undefined;
   let nextId = 0;
@@ -33,11 +34,18 @@ export function createTranslator(): Translator {
     const started = new Worker(WORKER_SOURCE, {
       eval: true,
       execArgv: [],
-      resourceLimits: { maxOldGenerationSizeMb: 256 },
+      resourceLimits: { maxOldGenerationSizeMb: 512 },
     });
     started.unref();
-    started.on("message", ({ id, stack }: { id: number; stack: Array<Frame> }) => {
-      waiting.get(id)?.(stack);
+    started.on("message", (response: WorkerResponse) => {
+      if ("id" in response) {
+        waiting.get(response.id)?.({ type: response.type, stack: response.stack });
+        return;
+      }
+
+      void loadSymbols(response.key)
+        .catch(() => null)
+        .then((data) => started.postMessage({ loaded: response.load, data } satisfies WorkerRequest));
     });
     started.on("error", () => {
       if (worker === started) {
@@ -49,18 +57,19 @@ export function createTranslator(): Translator {
 
   return {
     async translate(request) {
+      const untranslated = { type: request.type, stack: request.stack };
       if (request.stack.length === 0) {
-        return request.stack;
+        return untranslated;
       }
 
       clearTimeout(idle);
       worker ??= start();
       const id = nextId++;
-      const { promise, resolve } = Promise.withResolvers<Array<Frame> | null>();
+      const { promise, resolve } = Promise.withResolvers<Translated | null>();
       const timeout = setTimeout(resolve, TIMEOUT, null);
       waiting.set(id, resolve);
       worker.postMessage({ ...request, id } satisfies TranslateRequest);
-      const stack = await promise;
+      const translated = await promise;
       clearTimeout(timeout);
       waiting.delete(id);
       if (waiting.size === 0) {
@@ -69,7 +78,7 @@ export function createTranslator(): Translator {
         idle.unref();
       }
 
-      return stack ?? request.stack;
+      return translated ?? untranslated;
     },
     close,
   };

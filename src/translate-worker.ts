@@ -4,15 +4,33 @@ import { readFile } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parentPort } from "node:worker_threads";
+import { gunzipSync } from "node:zlib";
+import type { AppleIndex } from "./apple.ts";
+import type { R8Index } from "./r8.ts";
+import type { SymbolFormat } from "./storage.ts";
+import { findAppleFrames, openAppleTable, readAppleAddress } from "./apple.ts";
+import { openR8Mapping, translateR8Error } from "./r8.ts";
 
 export type TranslateRequest = {
   id: number;
   isBrowser: boolean;
+  type: string;
   stack: Array<Frame>;
   mapsDirectory: string | null;
+  symbols: { app: string; version: string; format: SymbolFormat } | null;
 };
 
+export type Translated = { type: string; stack: Array<Frame> };
+
+export type SymbolKey = { app: string; build: string; format: SymbolFormat };
+
+export type WorkerRequest = TranslateRequest | { loaded: string; data: Uint8Array | null };
+
+export type WorkerResponse = ({ id: number } & Translated) | { load: string; key: SymbolKey };
+
 const MAX_MAPS = 20;
+const MAX_SYMBOLS = 3;
+const MISSING_FOR = 60_000;
 const maps = new Map<string, Promise<TraceMap | null>>();
 
 function loadMap(path: string): Promise<TraceMap | null> {
@@ -109,8 +127,126 @@ async function translate(request: TranslateRequest): Promise<Array<Frame>> {
   return frames;
 }
 
-parentPort?.on("message", (request: TranslateRequest) => {
-  void translate(request)
-    .catch(() => request.stack)
-    .then((stack) => parentPort?.postMessage({ id: request.id, stack }));
+type Symbols =
+  | { format: "apple"; table: AppleIndex }
+  | { format: "r8"; mapping: R8Index }
+  | { format: "source-map"; map: TraceMap };
+
+const symbols = new Map<string, Promise<Symbols | null>>();
+const present = new Set<string>();
+const loading = new Map<string, (data: Uint8Array | null) => void>();
+
+function openSymbols(format: SymbolFormat, data: Uint8Array): Symbols {
+  const content = gunzipSync(data);
+  switch (format) {
+    case "apple":
+      return { format, table: openAppleTable(content.toString()) };
+    case "r8":
+      return { format, mapping: openR8Mapping(content) };
+    case "source-map":
+      return { format, map: new TraceMap(content.toString()) };
+  }
+}
+
+function loadSymbols(key: SymbolKey): Promise<Symbols | null> {
+  const name = JSON.stringify([key.app, key.format, key.build]);
+  const known = symbols.get(name);
+  symbols.delete(name);
+  if (known !== undefined) {
+    symbols.set(name, known);
+    if (present.delete(name)) {
+      present.add(name);
+    }
+
+    return known;
+  }
+
+  const { promise, resolve } = Promise.withResolvers<Uint8Array | null>();
+  loading.set(name, resolve);
+  parentPort?.postMessage({ load: name, key } satisfies WorkerResponse);
+  const opened = promise
+    .then((data) => (data === null ? null : openSymbols(key.format, data)))
+    .catch(() => null)
+    .then((found) => {
+      if (found === null) {
+        setTimeout(() => symbols.delete(name), MISSING_FOR).unref();
+      } else {
+        for (const oldest of [...present.keys()].slice(0, 1 - MAX_SYMBOLS)) {
+          present.delete(oldest);
+          symbols.delete(oldest);
+        }
+
+        present.add(name);
+      }
+
+      return found;
+    });
+  symbols.set(name, opened);
+  return opened;
+}
+
+async function translateNative({ type, stack, symbols: file }: TranslateRequest): Promise<Translated> {
+  if (file === null) {
+    return { type, stack };
+  }
+
+  const { app, version, format } = file;
+  if (format === "apple") {
+    const frames: Array<Frame> = [];
+    for (const [index, frame] of stack.entries()) {
+      const address = frame.own === true ? readAppleAddress(frame) : null;
+      const found = address === null ? null : await loadSymbols({ app, build: address.build, format });
+      frames.push(
+        ...(address === null || found?.format !== "apple"
+          ? [frame]
+          : findAppleFrames(found.table, frame, address.offset - (index === 0 ? 0 : 1))),
+      );
+    }
+
+    return { type, stack: frames };
+  }
+
+  const found = await loadSymbols({ app, build: version, format });
+  if (found?.format === "r8") {
+    return translateR8Error(found.mapping, type, stack);
+  }
+
+  return {
+    type,
+    stack: found?.format === "source-map" ? stack.map((frame) => translateBundleFrame(found.map, frame)) : stack,
+  };
+}
+
+function translateBundleFrame(map: TraceMap, frame: Frame): Frame {
+  const found =
+    frame.line === undefined
+      ? null
+      : originalPositionFor(map, { line: frame.line, column: frame.column ?? 0 });
+  if (found === null || found.source === null) {
+    return frame;
+  }
+
+  const called = frame.function ?? found.name;
+  return {
+    file: found.source.replace(/^\//u, ""),
+    ...(called === null ? {} : { function: called }),
+    line: found.line,
+    column: found.column + 1,
+    own: !found.source.startsWith("/"),
+  };
+}
+
+parentPort?.on("message", (request: WorkerRequest) => {
+  if ("loaded" in request) {
+    loading.get(request.loaded)?.(request.data);
+    loading.delete(request.loaded);
+    return;
+  }
+
+  void (request.symbols === null
+    ? translate(request).then((stack) => ({ type: request.type, stack }))
+    : translateNative(request)
+  )
+    .catch(() => ({ type: request.type, stack: request.stack }))
+    .then((translated) => parentPort?.postMessage({ id: request.id, ...translated } satisfies WorkerResponse));
 });
