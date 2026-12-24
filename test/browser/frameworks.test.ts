@@ -224,6 +224,10 @@ test("the browser tracker sends once per error and gives up after ten", async ()
   }
 
   tracker.capture(new Error("Script error."));
+  tracker.capture(
+    new Error("Skipping view transition because viewport size changed."),
+  );
+  tracker.capture(new ReferenceError("Can't find variable: __gCrWeb"));
   tracker.capture(new TypeError("Failed to fetch"));
   for (let index = 0; index < 30; index++) {
     tracker.capture(new Error(`different ${index}`));
