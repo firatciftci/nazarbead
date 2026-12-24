@@ -389,7 +389,7 @@ The error is still thrown after it is reported. Add the Worker’s name to the t
 Add the package `https://github.com/firatciftci/nazarbead` in Xcode, or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/firatciftci/nazarbead", from: "0.4.0")
+.package(url: "https://github.com/firatciftci/nazarbead", from: "0.5.0")
 ```
 
 Start it as early as possible:
@@ -435,7 +435,7 @@ Then add the library to your app’s `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("io.github.firatciftci:nazarbead:0.4.0")
+    implementation("io.github.firatciftci:nazarbead:0.5.0")
 }
 ```
 
