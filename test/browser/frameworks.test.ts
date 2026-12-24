@@ -228,6 +228,11 @@ test("the browser tracker sends once per error and gives up after ten", async ()
     new Error("Skipping view transition because viewport size changed."),
   );
   tracker.capture(new ReferenceError("Can't find variable: __gCrWeb"));
+  tracker.capture(
+    new TypeError(
+      "undefined is not an object (evaluating 'window.__firefox__.reader')",
+    ),
+  );
   tracker.capture(new TypeError("Failed to fetch"));
   for (let index = 0; index < 30; index++) {
     tracker.capture(new Error(`different ${index}`));
