@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { rolldown } from "rolldown";
 import type { TrackerOptions } from "../src/node.ts";
-import type { SavedIssue } from "../src/storage.ts";
+import type { Batch, SavedIssue, Storage } from "../src/storage.ts";
 import { createTracker } from "../src/node.ts";
 import { openTestDatabase } from "./database.ts";
 
@@ -212,34 +212,140 @@ test("a storm of 10,000 errors stays small", async () => {
   await tracker.close();
 });
 
-test("a failing database never throws, and the loss is logged and counted", async (context) => {
-  await using database = await openTestDatabase();
-  let isDown = true;
-  const log = context.mock.method(console, "error", () => {});
-  const tracker = createTracker({
-    ...base,
-    version: "v1",
+function breakable(storage: Storage) {
+  const state = { isDown: true };
+  return {
+    state,
     storage: {
-      ...database.storage,
-      save: async (batch) => {
-        if (isDown) {
+      ...storage,
+      save: async (batch: Batch) => {
+        if (state.isDown) {
           throw new Error("connect postgres://me:pw@db.example failed");
         }
 
-        return database.storage.save(batch);
+        return storage.save(batch);
       },
     },
-  });
-  tracker.capture(new Error("lost"));
+  };
+}
+
+test("reports wait for a failing database, and are saved once it is back", async (context) => {
+  await using database = await openTestDatabase();
+  const { state, storage } = breakable(database.storage);
+  const log = context.mock.method(console, "error", () => {});
+  const tracker = createTracker({ ...base, version: "v1", storage });
+  tracker.capture(new Error("first"));
   await tracker.flush();
-  const line = String(log.mock.calls[0]?.arguments[0]);
+  tracker.capture(new TypeError("second"));
+  await tracker.flush();
+  const line = String(log.mock.calls[1]?.arguments[0]);
+  assert.match(line, /"waiting":2/u);
+  assert.equal(line.includes("pw@"), false);
+
+  state.isDown = false;
+  await tracker.flush();
+  await tracker.flush();
+  const issues = await database.storage.list();
+  assert.deepEqual(
+    issues.map(({ message, count }) => [message, count]).toSorted(),
+    [
+      ["first", 1],
+      ["second", 1],
+    ],
+  );
+  assert.deepEqual((await database.storage.getHealth()).dropped, []);
+  await tracker.close();
+});
+
+test("reports that fail for half an hour are logged and counted, and newer ones are kept", async (context) => {
+  await using database = await openTestDatabase();
+  const { state, storage } = breakable(database.storage);
+  const log = context.mock.method(console, "error", () => {});
+  const now = Date.now();
+  context.mock.timers.enable({ apis: ["Date"], now });
+  const tracker = createTracker({ ...base, version: "v1", storage });
+  tracker.capture(new Error("old"));
+  await tracker.flush();
+  context.mock.timers.setTime(now + 1_800_000);
+  tracker.capture(new Error("new"));
+  await tracker.flush();
+  const line = String(log.mock.calls[1]?.arguments[0]);
   assert.match(line, /"lost":1/u);
   assert.equal(line.includes("pw@"), false);
-  isDown = false;
+
+  state.isDown = false;
   await tracker.flush();
+  const issues = await database.storage.list();
+  assert.deepEqual(
+    issues.map(({ message }) => message),
+    ["new"],
+  );
   assert.deepEqual((await database.storage.getHealth()).dropped, [
     { app: "shop", reason: "not saved", count: 1 },
   ]);
+  await tracker.close();
+});
+
+test("at most 1,000 reports wait for a failing database", async (context) => {
+  await using database = await openTestDatabase();
+  const { state, storage } = breakable(database.storage);
+  context.mock.method(console, "error", () => {});
+  const tracker = createTracker({ ...base, version: "v1", storage });
+  for (let index = 0; index < 600; index++) {
+    tracker.capture(new Error("repeated"));
+  }
+
+  const flushed = tracker.flush();
+  for (let index = 0; index < 600; index++) {
+    tracker.capture(new Error("repeated"));
+  }
+
+  await flushed;
+  state.isDown = false;
+  await tracker.flush();
+  const issues = await database.storage.list();
+  let total = 0;
+  for (const { count } of issues) {
+    total += count;
+  }
+
+  assert.equal(total, 1000);
+  assert.deepEqual((await database.storage.getHealth()).dropped, [
+    { app: "shop", reason: "queue full", count: 200 },
+  ]);
+  await tracker.close();
+});
+
+test("closing while the database is down logs what is lost", async (context) => {
+  await using database = await openTestDatabase();
+  const { storage } = breakable(database.storage);
+  const log = context.mock.method(console, "error", () => {});
+  const tracker = createTracker({ ...base, version: "v1", storage });
+  tracker.capture(new Error("lost"));
+  await tracker.close();
+  assert.match(String(log.mock.calls[0]?.arguments[0]), /"lost":1/u);
+});
+
+test("a failing onSaved does not save reports twice", async (context) => {
+  await using database = await openTestDatabase();
+  context.mock.method(console, "error", () => {});
+  const tracker = createTracker({
+    ...base,
+    version: "v1",
+    storage: database.storage,
+    onSaved: () => {
+      throw new Error("mail server is down");
+    },
+  });
+  tracker.capture(new Error("once"));
+  await tracker.flush();
+  await tracker.flush();
+  const issues = await database.storage.list();
+  assert.deepEqual(
+    issues.map(({ count }) => count),
+    [1],
+  );
+  assert.deepEqual((await database.storage.getHealth()).dropped, []);
   await tracker.close();
 });
 

@@ -19,6 +19,8 @@ export { createMiddleware, createNodeMiddleware } from "./http.ts";
 export type { ReceiveOptions } from "./http.ts";
 
 const FLUSH_DELAY = 2000;
+const MAX_FLUSH_DELAY = 300_000;
+const RETRY_PERIOD = 1_800_000;
 const MAX_WAITING = 1000;
 const PER_MINUTE = 60;
 const MAX_ADDRESSES = 10_000;
@@ -35,6 +37,7 @@ type Waiting = {
   visitor?: string;
   user?: string;
   isOwnVersion: boolean;
+  failedAt?: number;
 };
 
 export type TrackerOptions = {
@@ -63,22 +66,28 @@ export type Tracker = {
   exitOnCrash: () => void;
 };
 
-function logLost(error: unknown, waiting: Array<Waiting>): void {
+function logProblem(error: unknown, details: Record<string, unknown>): void {
   const { type: name, message } = describeError(error);
-  const reports = new Map<string, number>();
-  for (const { report } of waiting) {
-    const summary = `${report.app} ${report.type}: ${normalizeMessage(report.message)} (${getCulprit(report) ?? "unknown place"})`;
-    reports.set(summary, (reports.get(summary) ?? 0) + report.count);
-  }
-
   console.error(
     JSON.stringify({
       source: "nazarbead",
       problem: `${name}: ${message}`,
-      lost: waiting.length,
-      reports: Object.fromEntries([...reports].slice(0, 10)),
+      ...details,
     }),
   );
+}
+
+function logLost(error: unknown, lost: Array<Waiting>): void {
+  const reports = new Map<string, number>();
+  for (const { report } of lost) {
+    const summary = `${report.app} ${report.type}: ${normalizeMessage(report.message)} (${getCulprit(report) ?? "unknown place"})`;
+    reports.set(summary, (reports.get(summary) ?? 0) + report.count);
+  }
+
+  logProblem(error, {
+    lost: lost.length,
+    reports: Object.fromEntries([...reports].slice(0, 10)),
+  });
 }
 
 async function readBody(request: Request): Promise<string | null> {
@@ -160,14 +169,24 @@ export function createTracker({
   let saving: Promise<void> | null = null;
   let maintainedAt = 0;
   let isRegistered = false;
+  let failures = 0;
+
+  function countDropped(reason: string, count: number): void {
+    if (count > 0) {
+      dropped.set(reason, (dropped.get(reason) ?? 0) + count);
+    }
+  }
 
   function drop(reason: string): void {
-    dropped.set(reason, (dropped.get(reason) ?? 0) + 1);
+    countDropped(reason, 1);
     schedule();
   }
 
   function schedule(): void {
-    timer ??= setTimeout(() => void flush(), FLUSH_DELAY);
+    timer ??= setTimeout(
+      () => void flush(),
+      Math.min(FLUSH_DELAY * 2 ** failures, MAX_FLUSH_DELAY),
+    );
     timer.unref();
   }
 
@@ -267,61 +286,108 @@ export function createTracker({
     return [...issues.values()];
   }
 
-  async function save(): Promise<void> {
+  function keep(
+    entries: Array<Waiting>,
+    error: unknown,
+    isClosing: boolean,
+  ): void {
+    const kept: Array<Waiting> = [];
+    const lost: Array<Waiting> = [];
+    const now = Date.now();
+    for (const entry of entries) {
+      const { failedAt = now } = entry;
+      if (isClosing || now - failedAt >= RETRY_PERIOD) {
+        lost.push(entry);
+      } else {
+        kept.push({ ...entry, failedAt });
+      }
+    }
+
+    waiting = [...kept, ...waiting];
+    countDropped("queue full", waiting.splice(MAX_WAITING).length);
+    countDropped("not saved", lost.length);
+    if (lost.length > 0) {
+      logLost(error, lost);
+    }
+  }
+
+  async function saveReports(isClosing: boolean): Promise<void> {
     const entries = waiting;
-    const losses = [...dropped];
     waiting = [];
-    dropped.clear();
+    let saved: Array<SavedIssue> = [];
     try {
       if (!isRegistered) {
         await storage.registerVersion(app, version);
         isRegistered = true;
       }
 
-      if (entries.length > 0 || losses.length > 0) {
-        const translated = await Promise.all(
-          entries.map(async (entry) => translate(entry)),
-        );
-        const saved = await storage.save({
-          issues: group(translated),
-          dropped: losses.map(([reason, count]) => ({ app, reason, count })),
-        });
-        await onSaved?.(saved);
+      if (entries.length === 0) {
+        return;
       }
 
+      const translated = await Promise.all(
+        entries.map(async (entry) => translate(entry)),
+      );
+      saved = await storage.save({ issues: group(translated), dropped: [] });
+    } catch (error) {
+      keep(entries, error, isClosing);
+      throw error;
+    }
+
+    try {
+      await onSaved?.(saved);
+    } catch (error) {
+      logProblem(error, { during: "onSaved" });
+    }
+  }
+
+  async function saveDropped(): Promise<void> {
+    if (dropped.size === 0) {
+      return;
+    }
+
+    const losses = [...dropped];
+    dropped.clear();
+    try {
+      await storage.save({
+        issues: [],
+        dropped: losses.map(([reason, count]) => ({ app, reason, count })),
+      });
+    } catch (error) {
+      for (const [reason, count] of losses) {
+        countDropped(reason, count);
+      }
+
+      throw error;
+    }
+  }
+
+  async function save(isClosing: boolean): Promise<void> {
+    try {
+      await saveReports(isClosing);
+      await saveDropped();
+      failures = 0;
       if (Date.now() - maintainedAt > MAINTENANCE) {
         maintainedAt = Date.now();
         await storage.maintain();
       }
     } catch (error) {
-      if (entries.length > 0) {
-        logLost(error, entries);
-      }
-
-      for (const [reason, count] of losses) {
-        dropped.set(reason, (dropped.get(reason) ?? 0) + count);
-      }
-
-      if (entries.length > 0) {
-        dropped.set(
-          "not saved",
-          (dropped.get("not saved") ?? 0) + entries.length,
-        );
-      }
+      failures += 1;
+      logProblem(error, { waiting: waiting.length });
     }
   }
 
-  async function flush(): Promise<void> {
+  async function flush(isClosing = false): Promise<void> {
     clearTimeout(timer);
     timer = undefined;
     while (saving !== null) {
       await saving;
     }
 
-    saving = save();
+    saving = save(isClosing);
     await saving;
     saving = null;
-    if (waiting.length > 0) {
+    if (waiting.length > 0 || dropped.size > 0) {
       schedule();
     }
   }
@@ -373,7 +439,7 @@ export function createTracker({
 
   return {
     capture,
-    flush,
+    flush: async () => flush(),
     async receive(request, { address, getUser } = {}) {
       if (request.method !== "POST") {
         return new Response(null, { status: 405, headers: { allow: "POST" } });
@@ -416,7 +482,7 @@ export function createTracker({
       return new Response(null, { status: 204 });
     },
     async close() {
-      await flush();
+      await flush(true);
       clearTimeout(timer);
       await translator.close();
     },
@@ -426,7 +492,7 @@ export function createTracker({
         process.exitCode = 1;
         capture(error);
         setTimeout(() => process.exit(1), 2000);
-        void flush().finally(() => process.exit(1));
+        void flush(true).finally(() => process.exit(1));
       });
     },
   };

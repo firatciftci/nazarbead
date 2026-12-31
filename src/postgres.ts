@@ -325,7 +325,7 @@ export function createPostgresStorage(client: PostgresClient): PostgresStorage {
       }
 
       const saved = await rows<SavedIssue>(SAVE, [JSON.stringify(issues)]);
-      await client.query(TRIM, [saved.map(({ id }) => id)]);
+      await client.query(TRIM, [saved.map(({ id }) => id)]).catch(() => {});
       return saved;
     },
     async maintain() {

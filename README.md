@@ -660,11 +660,18 @@ Source code is never stored, only file names, function names, and positions.
 
 ## Limits
 
-- A page sends at most 10 different errors. Repeats raise a count.
-- An address can send 60 reports a minute, each up to 32 KB.
+- A page sends at most 10 different errors. Each repeat increases the count for that error.
+- An address can send at most 60 reports a minute, each up to 32 KB.
 - A server holds at most 1,000 reports while it waits to save them.
+- If the first attempt to save a report fails, the server keeps trying for 30 minutes.
 
-Anything beyond a limit is dropped and counted in `getHealth()`. If the database can't be reached, nazarbead writes a summary of the lost errors to standard error and carries on. It never throws into your app.
+nazarbead drops anything that exceeds a limit. You can check the counts with `getHealth()`.
+
+If nazarbead can't reach the database, it logs the failure to standard error and holds the reports in memory. The delay between retries increases to a maximum of 5 minutes.
+
+Reports are lost if nazarbead gives up on saving them or if they're still in memory when the app closes. nazarbead writes a summary of the lost reports to standard error.
+
+It never throws into your app.
 
 `/__errors` is public, so anyone can send it a made-up report. Always show stored text as plain text, never as HTML.
 
